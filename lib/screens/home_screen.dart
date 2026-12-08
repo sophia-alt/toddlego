@@ -18,6 +18,7 @@ import '../widgets/city_picker.dart';
 import '../widgets/components.dart';
 import 'activity_detail_screen.dart';
 import 'feedback_screen.dart';
+import 'saved_screen.dart';
 import 'settings_screen.dart';
 
 /// How far ahead activities are loaded: covers "This Week" and "Next Week"
@@ -297,6 +298,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     };
   }
 
+  void _openSaved() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SavedScreen(distanceTo: _distanceTo)),
+    );
+  }
+
   void _openWeekly() {
     final origin = _origin;
     Navigator.push(
@@ -458,15 +466,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    const Icon(
-                      Icons.expand_more,
-                      color: AppColors.textMuted,
-                    ),
+                    const Icon(Icons.expand_more, color: AppColors.textMuted),
                   ],
                 ),
               ),
             ],
           ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.favorite_border, size: 28),
+          tooltip: 'Saved',
+          onPressed: _openSaved,
         ),
         IconButton(
           icon: const Icon(Icons.calendar_view_week_outlined, size: 28),
