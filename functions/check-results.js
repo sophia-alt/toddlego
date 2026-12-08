@@ -80,17 +80,13 @@ async function checkResults() {
       console.log('   No recent activities found.');
     }
 
-    // Check URL registry
-    const urlRegistrySnapshot = await db.collection('url_registry').get();
-    console.log(`\n🔗 URL registry entries: ${urlRegistrySnapshot.size}`);
+    // Check source health (one doc per library, site or city)
+    const healthSnapshot = await db.collection('source_health').get();
+    console.log(`\n🩺 Source health entries: ${healthSnapshot.size}`);
 
     // Check geocoding cache
     const geocodingCacheSnapshot = await db.collection('geocoding_cache').get();
     console.log(`\n🗺️  Geocoding cache entries: ${geocodingCacheSnapshot.size}`);
-
-    // Check config cities
-    const configCitiesSnapshot = await db.collection('config_cities').get();
-    console.log(`\n🏙️  Configured cities: ${configCitiesSnapshot.size}`);
 
     // Future activities count (next 30 days)
     const thirtyDaysFromNow = Math.floor(Date.now() / 1000) + (30 * 86400);

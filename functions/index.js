@@ -12,10 +12,6 @@ if (!admin.apps.length) {
 }
 
 // Import and re-export all scheduled functions
-const { dailyLibraryScraper } = require("./jobs/dailyLibraryScraper");
-const { serperDevFetchAndFilterEvents } = require("./jobs/serperDevFetchAndFilterEvents");
-const { rssFeedParser } = require("./jobs/rssFeedParser");
-const { cityCalendarScraper } = require("./jobs/cityCalendarScraper");
 const { bibliocommonsRssSync } = require("./jobs/bibliocommonsRssSync");
 const { tecEventsSync } = require("./jobs/tecEventsSync");
 const { libcalEventsSync } = require("./jobs/libcalEventsSync");
@@ -27,12 +23,12 @@ const { sourceHealthCheck } = require("./jobs/sourceHealthCheck");
 // No replacement API endpoint available. Using alternative data sources instead.
 // Note: discoverCaliforniaLibraries (Google Places discovery, ~$15/run) removed - library
 // branches now come from IMLS survey data via scripts/import_library_sources.py
+// Note: the Gemini-based scrapers (dailyLibraryScraper, cityCalendarScraper,
+// serperDevFetchAndFilterEvents, rssFeedParser) removed 2026-12. Together they supplied 69 of
+// ~2,300 upcoming activities; the two sites behind 56 of those (Hayward and Livermore
+// libraries) disallow crawlers. Every remaining source is a structured feed with no LLM.
 
 // Export all functions
-exports.dailyLibraryScraper = dailyLibraryScraper;
-exports.serperDevFetchAndFilterEvents = serperDevFetchAndFilterEvents;
-exports.rssFeedParser = rssFeedParser;
-exports.cityCalendarScraper = cityCalendarScraper;
 exports.bibliocommonsRssSync = bibliocommonsRssSync;
 exports.tecEventsSync = tecEventsSync;
 exports.libcalEventsSync = libcalEventsSync;
