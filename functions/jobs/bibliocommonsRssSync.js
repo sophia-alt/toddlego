@@ -4,6 +4,7 @@ const { resolveVenue, venueLocationFields } = require("../utils/venues");
 const { linkSeries, seriesOccurrence } = require("../utils/series");
 const bc = require("../sources/bibliocommons");
 const { writeQueue } = require("../utils/writeQueue");
+const { tracked } = require("../utils/sourceHealth");
 
 const TIMEOUT_SECONDS = 1800;
 
@@ -148,7 +149,7 @@ exports.bibliocommonsRssSync = onSchedule(
         let failures = 0;
         for (const config of bc.BAY_AREA_TENANTS) {
             try {
-                const { summary } = await syncTenant(config);
+                const { summary } = await tracked("bibliocommons", config.tenant, () => syncTenant(config));
                 console.log(`✅ ${JSON.stringify(summary)}`);
             } catch (e) {
                 failures++;

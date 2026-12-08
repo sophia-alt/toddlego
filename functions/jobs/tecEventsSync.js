@@ -4,6 +4,7 @@ const { resolveVenue, venueLocationFields } = require("../utils/venues");
 const { linkSeries, seriesOccurrence } = require("../utils/series");
 const { writeQueue } = require("../utils/writeQueue");
 const tec = require("../sources/tec");
+const { tracked } = require("../utils/sourceHealth");
 
 const TIMEOUT_SECONDS = 900;
 
@@ -134,7 +135,7 @@ exports.tecEventsSync = onSchedule(
         let failures = 0;
         for (const site of sites) {
             try {
-                const { summary } = await syncSite(site);
+                const { summary } = await tracked("tec", site.id, () => syncSite(site));
                 console.log(`✅ ${JSON.stringify(summary)}`);
             } catch (e) {
                 failures++;

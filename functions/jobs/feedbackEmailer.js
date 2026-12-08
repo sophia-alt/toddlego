@@ -1,9 +1,8 @@
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
-const nodemailer = require("nodemailer");
 const { FEEDBACK_GMAIL_APP_PASSWORD } = require("../utils/secrets");
+const { sendTeamEmail } = require("../utils/mailer");
 const {
-    FEEDBACK_INBOX,
     feedbackSubject,
     feedbackBody,
     replyToAddress,
@@ -28,15 +27,9 @@ exports.feedbackEmailer = onDocumentCreated(
         const data = snap.data();
         const docId = event.params.feedbackId;
 
-        const transport = nodemailer.createTransport({
-            service: "gmail",
-            auth: { user: FEEDBACK_INBOX, pass: FEEDBACK_GMAIL_APP_PASSWORD.value() },
-        });
-
         try {
-            await transport.sendMail({
-                from: `ToddleGo Feedback <${FEEDBACK_INBOX}>`,
-                to: FEEDBACK_INBOX,
+            await sendTeamEmail(FEEDBACK_GMAIL_APP_PASSWORD.value(), {
+                fromName: "ToddleGo Feedback",
                 replyTo: replyToAddress(data) || undefined,
                 subject: feedbackSubject(data),
                 text: feedbackBody(data, docId),
