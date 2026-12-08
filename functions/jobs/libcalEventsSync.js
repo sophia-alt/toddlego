@@ -1,6 +1,7 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { partition, storeActivities } = require("../utils/sourceSync");
 const libcal = require("../sources/libcal");
+const { tracked } = require("../utils/sourceHealth");
 
 const TIMEOUT_SECONDS = 900;
 
@@ -52,7 +53,7 @@ exports.libcalEventsSync = onSchedule(
         let failures = 0;
         for (const library of libraries) {
             try {
-                const { summary } = await syncLibrary(library);
+                const { summary } = await tracked("libcal", library.tenant, () => syncLibrary(library));
                 console.log(`✅ ${JSON.stringify(summary)}`);
             } catch (e) {
                 failures++;

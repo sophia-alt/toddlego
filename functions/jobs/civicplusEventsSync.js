@@ -3,6 +3,7 @@ const { createRunBudget } = require("../utils/helpers");
 const { partition, storeActivities } = require("../utils/sourceSync");
 const { GOOGLE_MAPS_API_KEY } = require("../utils/secrets");
 const civicplus = require("../sources/civicplus");
+const { tracked } = require("../utils/sourceHealth");
 
 const TIMEOUT_SECONDS = 540;
 
@@ -68,7 +69,7 @@ exports.civicplusEventsSync = onSchedule(
                 break;
             }
             try {
-                const { summary } = await syncCity(city, { apiKey, budget });
+                const { summary } = await tracked("civicplus", city.id, () => syncCity(city, { apiKey, budget }));
                 console.log(`✅ ${JSON.stringify(summary)}`);
             } catch (e) {
                 failures++;

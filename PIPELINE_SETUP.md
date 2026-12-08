@@ -59,6 +59,20 @@ Or use **Firebase Console → Firestore** and check:
 - **url_registry** – many docs after discovery
 - **activities** – docs with `startTime` in the future (app shows only today and future)
 
+## 6. Monitoring: get an email when a source breaks
+
+The five structured syncs (BiblioCommons, TEC, LibCal, Communico, CivicPlus) record every run of every library, site or city in Firestore **source_health** (one doc each, e.g. `libcal__sfpl`): last run, last success, events kept, error, and how many runs in a row failed or came back empty.
+
+`sourceHealthCheck` runs daily at 13:00 UTC, after the last sync, and emails the team inbox (subject starts `[ToddleGo][Pipeline]`) when:
+
+- a source has not run for 36 hours (for example, its scheduler job is paused),
+- a source failed 2 runs in a row, or returned no events 2 runs in a row,
+- the number of activities starting in the next 7 days is zero or less than half its usual level.
+
+Each problem is emailed once when it starts and once when it recovers, not every day. The rules and thresholds are in `functions/utils/sourceHealth.js`. It sends through the same Gmail account as feedback, so it needs the `FEEDBACK_GMAIL_APP_PASSWORD` secret and nothing else.
+
+The check is itself a scheduled job: if it is paused or fails, no email is sent. The Gemini-based scrapers are not tracked.
+
 ## Changes made to fix “too few activities”
 
 - **Discovery** runs **monthly** (1st of month) to balance Places API cost; **Serper** at Sunday 04:00, **city calendar** Tuesday 02:00 to stagger load.
