@@ -59,7 +59,7 @@ exports.civicplusEventsSync = onSchedule(
     },
     async (event) => {
         const cities = civicplus.CIVICPLUS_CITIES;
-        const budget = createRunBudget({ geminiCalls: 0, geocodeCalls: MAX_GEOCODES_PER_RUN, timeoutSeconds: TIMEOUT_SECONDS });
+        const budget = createRunBudget({ geocodeCalls: MAX_GEOCODES_PER_RUN, timeoutSeconds: TIMEOUT_SECONDS });
         const apiKey = GOOGLE_MAPS_API_KEY.value();
         console.log(`🏛️ CivicPlus events sync: ${cities.length} cities`);
         let failures = 0;

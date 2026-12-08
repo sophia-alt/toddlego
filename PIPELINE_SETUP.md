@@ -1,69 +1,74 @@
-# Pipeline setup: get more activities in the app
+# Event pipeline: where activities come from
 
-Follow these steps **in order** so the app has enough activities to show.
+Every activity in the app comes from a calendar platform's own structured feed (RSS, iCalendar or JSON). There is no LLM and no page scraping. Each platform has one adapter in `functions/sources/`, and one adapter covers every library, city or museum that uses that platform.
 
-## 1. Seed cities (required for library discovery)
+## 1. Sources
 
-**Option A – Node (no Python):**
-```bash
-cd apps/toddlego
-export GOOGLE_APPLICATION_CREDENTIALS=scripts/service-account-key.json
-node functions/seed-config-cities.js
-```
+| Job | Platform | Runs daily (UTC) | Covers |
+|---|---|---|---|
+| `bibliocommonsRssSync` | BiblioCommons (RSS) | 09:00 | 8 library systems: Alameda County, San Jose, Oakland, Contra Costa, Santa Clara County, Palo Alto, Marin, San Mateo County |
+| `tecEventsSync` | The Events Calendar (JSON) | 09:30 | Children's Fairyland, Oakland Museum of California, CuriOdyssey |
+| `libcalEventsSync` | Springshare LibCal (JSON) | 10:00 | 6 libraries: Mountain View, Burlingame, Mill Valley, San Leandro, San Mateo, Larkspur |
+| `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley and Belvedere Tiburon libraries |
+| `civicplusEventsSync` | CivicPlus (iCalendar) | 11:00 | 12 city and park district calendars |
+| `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
 
-**Option B – Python:**
-```bash
-cd apps/toddlego/scripts
-pip install -r requirements.txt
-python seed_bayarea_cities.py
-python add_county_to_cities.py
-```
+Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, and removes events the source has cancelled or no longer lists. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.
 
-You need a Firebase **service account key** in `scripts/service-account-key.json` (download from Firebase Console → Project settings → Service accounts → Generate new private key).
+## 2. Rules for adding a source
 
-## 2. Run discovery (fills `url_registry` for the daily scraper)
+- Use only a feed the site publishes for the purpose. Read its `robots.txt` first and respect any crawl delay.
+- If `robots.txt` disallows crawlers, or the site answers HTTP 403, do not add it and do not work around the block. Ask the organization for a feed instead.
+- Every activity links back to its page on the source site.
 
-- **Firebase Console:** Functions → `discoverCaliforniaLibraries` → Run / Test.
-- **CLI:** `firebase functions:call discoverCaliforniaLibraries`
+Sites left out for these reasons: Hayward Public Library (its LibraryMarket site disallows all but named search engines), Livermore Public Library (403), Chabot Space & Science Center (configured in `sources/tec.js` but switched off), and about 20 city websites that return 403 (Mountain View, Sunnyvale, Fremont, San Jose and others).
 
-Discovery runs **monthly** (1st of month 00:00 UTC). After the first run, check Firestore: **url_registry** should have documents.
+## 3. Add a library, city or site on a supported platform
 
-## 3. Run the daily library scraper (fills `activities`)
+Add an entry to the list in the platform's adapter:
 
-- **Firebase Console:** Functions → `dailyLibraryScraper` → Run / Test.
-- **CLI:** `firebase functions:call dailyLibraryScraper`
+| Platform | List | File |
+|---|---|---|
+| BiblioCommons | `BAY_AREA_TENANTS` | `functions/sources/bibliocommons.js` |
+| LibCal | `LIBCAL_LIBRARIES` | `functions/sources/libcal.js` |
+| Communico | `COMMUNICO_LIBRARIES` | `functions/sources/communico.js` |
+| CivicPlus | `CIVICPLUS_CITIES` | `functions/sources/civicplus.js` |
+| The Events Calendar | `TEC_SITES` | `functions/sources/tec.js` |
 
-This runs **daily** on schedule; you can trigger it once manually. Check logs for "Events Added". The function timeout is 1800s (30 min, Firebase max for scheduled). If the **scheduler** cancels the job before the function finishes, set the Cloud Scheduler attempt-deadline to match or exceed 1800s:
+For BiblioCommons, `node discover-bibliocommons-audiences.js <tenant>` prints the audience IDs to paste in.
 
-```bash
-gcloud scheduler jobs describe firebase-schedule-dailyLibraryScraper-us-central1 --location us-central1 --project toddlego-81c25
-gcloud scheduler jobs update http firebase-schedule-dailyLibraryScraper-us-central1 --location us-central1 --project toddlego-81c25 --attempt-deadline=1800s
-```
-
-## 4. Optional: add more sources
-
-- **RSS (hardcoded):** Oakland Public Library’s EventKeeper feed. **RSS (hardcoded):** Oakland PL, Santa Cruz PL, Woodland PL (see `functions/jobs/rssFeedParser.js`). Add more in Firestore **rss_feeds** (fields: `url`, `venue_name`, `city`, optional `latitude`/`longitude`).
-- **City calendars:** SF Rec & Park, Oakland, Hayward Rec, and multiple Bay Area libraries are hardcoded. Add more in Firestore **city_calendars** (`url`, `city_name`, `venue_name`).
-
-## 5. Check results
+Then dry-run it. A dry run fetches and maps the events but reads and writes nothing in Firestore:
 
 ```bash
-cd apps/toddlego/functions
-export GOOGLE_APPLICATION_CREDENTIALS=../scripts/service-account-key.json
-node check-results.js
+cd functions
+GCLOUD_PROJECT=toddlego-81c25 TZ=America/Los_Angeles node -e '
+const { syncLibrary } = require("./jobs/communicoEventsSync");
+const { COMMUNICO_LIBRARIES } = require("./sources/communico");
+syncLibrary(COMMUNICO_LIBRARIES[0], { dryRun: true }).then((r) => console.log(r.summary, r.built[0]));
+'
 ```
 
-Or use **Firebase Console → Firestore** and check:
+The other jobs export the same kind of function: `syncTenant` (BiblioCommons), `syncSite` (TEC), `syncLibrary` (LibCal) and `syncCity` (CivicPlus).
 
-- **config_cities** – many docs
-- **url_registry** – many docs after discovery
-- **activities** – docs with `startTime` in the future (app shows only today and future)
+## 4. Test and deploy
 
-## 6. Monitoring: get an email when a source breaks
+```bash
+cd functions
+npm install
+npm test                           # offline: fixtures only, no network or Firestore
+cd ..
+firebase deploy --only functions
+```
 
-The five structured syncs (BiblioCommons, TEC, LibCal, Communico, CivicPlus) record every run of every library, site or city in Firestore **source_health** (one doc each, e.g. `libcal__sfpl`): last run, last success, events kept, error, and how many runs in a row failed or came back empty.
+To run a deployed job now instead of waiting for its schedule, use Google Cloud Console → Cloud Scheduler → the job named `firebase-schedule-<job>-us-central1` → Force run. `firebase functions:log --only <job>` shows one summary line per library, site or city.
 
-`sourceHealthCheck` runs daily at 13:00 UTC, after the last sync, and emails the team inbox (subject starts `[ToddleGo][Pipeline]`) when:
+`node functions/check-results.js` prints activity counts by source site (needs a service account key at `scripts/service-account-key.json`).
+
+## 5. Monitoring: get an email when a source breaks
+
+Every run of every library, site or city is recorded in Firestore **source_health** (one doc each, e.g. `libcal__sanleandro`): last run, last success, events kept, error, and how many runs in a row failed or came back empty.
+
+`sourceHealthCheck` emails the team inbox (subject starts `[ToddleGo][Pipeline]`) when:
 
 - a source has not run for 36 hours (for example, its scheduler job is paused),
 - a source failed 2 runs in a row, or returned no events 2 runs in a row,
@@ -71,12 +76,8 @@ The five structured syncs (BiblioCommons, TEC, LibCal, Communico, CivicPlus) rec
 
 Each problem is emailed once when it starts and once when it recovers, not every day. The rules and thresholds are in `functions/utils/sourceHealth.js`. It sends through the same Gmail account as feedback, so it needs the `FEEDBACK_GMAIL_APP_PASSWORD` secret and nothing else.
 
-The check is itself a scheduled job: if it is paused or fails, no email is sent. The Gemini-based scrapers are not tracked.
+The check is itself a scheduled job: if it is paused or fails, no email is sent.
 
-## Changes made to fix “too few activities”
+## 6. History
 
-- **Discovery** runs **monthly** (1st of month) to balance Places API cost; **Serper** at Sunday 04:00, **city calendar** Tuesday 02:00 to stagger load.
-- **RSS:** Oakland Public Library EventKeeper feed is hardcoded so the RSS job adds events without Firestore config.
-- **City calendars:** SF Rec & Park and Oakland events URLs are hardcoded so the city calendar scraper runs without Firestore config.
-- **check-results.js** can use `GOOGLE_APPLICATION_CREDENTIALS` and `GCLOUD_PROJECT` for local runs.
-- **seed-config-cities.js** (Node) seeds Bay Area cities so you can run the pipeline without Python.
+Until December 2026 four more jobs read web pages and search results with Gemini (`dailyLibraryScraper`, `cityCalendarScraper`, `serperDevFetchAndFilterEvents`, `rssFeedParser`). They were removed because they supplied 69 of about 2,300 upcoming activities, and the two sites behind 56 of those disallow crawlers. Their Firestore collections (`url_registry`, `city_calendars`, `rss_feeds`, `config_cities`) are no longer read and can be deleted. See `docs/architecture-review-2026-10.md` for the reasoning behind the move to platform adapters.

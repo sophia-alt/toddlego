@@ -1,7 +1,5 @@
 const admin = require("firebase-admin");
 const { Client } = require("@googlemaps/google-maps-services-js");
-const crypto = require("crypto");
-const geofire = require("geofire-common");
 const { sessionDuration } = require("./duration");
 
 // Initialize Firebase Admin if not already initialized
@@ -12,56 +10,22 @@ if (!admin.apps.length) {
 const mapsClient = new Client({});
 const db = admin.firestore();
 
-/** Gemini model used by all extraction jobs (gemini-2.0-flash was shut down on 2026-06-01). */
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-
-/** Upper bound on Gemini output tokens per call, so a single call has a known worst-case cost. */
-const GEMINI_MAX_OUTPUT_TOKENS = 8192;
-
-/** Parsed page results are reused on an unchanged page for at most this long. */
-const PARSE_CACHE_MAX_AGE_SEC = 7 * 24 * 60 * 60;
-
 /**
  * Per-run limits on paid API calls and wall-clock time.
  * Each job creates one at the start of a run and passes it to helpers that call paid APIs.
- * @param {{geminiCalls: number, geocodeCalls: number, timeoutSeconds: number}} limits
+ * @param {{geocodeCalls: number, timeoutSeconds: number}} limits
  */
-function createRunBudget({ geminiCalls, geocodeCalls, timeoutSeconds }) {
+function createRunBudget({ geocodeCalls, timeoutSeconds }) {
     // Stop starting new work 2 minutes before the function timeout so the run can finish cleanly.
     const deadlineMs = Date.now() + (timeoutSeconds - 120) * 1000;
     return {
-        geminiCallsLeft: geminiCalls,
         geocodeCallsLeft: geocodeCalls,
         geocodeMisses: new Set(),
         outOfTime: () => Date.now() > deadlineMs,
         summary() {
-            return `gemini calls left=${this.geminiCallsLeft}, geocode calls left=${this.geocodeCallsLeft}`;
+            return `geocode calls left=${this.geocodeCallsLeft}`;
         },
     };
-}
-
-/**
- * Returns the previously parsed events for a page when its content is unchanged and the
- * parse is recent, or null when the page must be sent to Gemini again.
- *
- * A bare hash match is not enough: activities expire via TTL, so an unchanged page whose
- * events were deleted would otherwise never be written again.
- * @param {number} [parseVersion] - When given, a parse stored with another `parse_version`
- *   (an older extraction format) is not reused.
- */
-function getReusableParsedEvents(cacheData, currentHash, parseVersion) {
-    if (!cacheData || cacheData.content_hash !== currentHash || !cacheData.parsed_json) {
-        return null;
-    }
-    if (parseVersion !== undefined && cacheData.parse_version !== parseVersion) return null;
-    const ageSec = Math.floor(Date.now() / 1000) - (cacheData.last_parsed || 0);
-    if (ageSec > PARSE_CACHE_MAX_AGE_SEC) return null;
-    try {
-        const events = JSON.parse(cacheData.parsed_json);
-        return Array.isArray(events) ? events : null;
-    } catch (e) {
-        return null;
-    }
 }
 
 /**
@@ -231,103 +195,9 @@ function validateCoordinates(lat, lng) {
     return true;
 }
 
-/** Normalizes a title/venue for comparison: trimmed, lowercase, single spaces. */
-const normalizeKeyPart = (s) => String(s).trim().toLowerCase().replace(/\s+/g, " ");
-
 /** "YYYY-MM-DD" for a Date in the process timezone (America/Los_Angeles). */
 const toDateKey = (d) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** "YYYY-MM-DDTHH:mm" for a Date in the process timezone. */
-const toDateTimeKey = (d) =>
-    `${toDateKey(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-
-/**
- * Unique, stable document ID for one event occurrence: a hash of the full
- * title + venue + time key, so recurring sessions are saved separately.
- * @param {string} when - "YYYY-MM-DD", or "YYYY-MM-DDTHH:mm" when the start time is
- *   known (keeps two sessions of the same program on the same day apart).
- */
-const generateEventId = (title, venue, when) => {
-    if (!title || !venue || !when) {
-        throw new Error("generateEventId requires title, venue, and when");
-    }
-    const key = [title, venue, when].map(normalizeKeyPart).join("|");
-    return crypto.createHash("sha256").update(key, "utf8").digest("hex").substring(0, 40);
-};
-
-/**
- * ID scheme used before 2026-10. It kept only the first ~37 characters of
- * "title-venue-date", dropping the date, so weekly sessions collided.
- * Only used to recognize activities written before the fix.
- * TODO(2026-11-15): remove with existsUnderLegacyId once all legacy activities have expired via TTL.
- */
-const generateLegacyEventId = (title, venue, date) => {
-    const rawStr = `${String(title)}-${String(venue)}-${String(date)}`.toLowerCase().replace(/\s+/g, "-");
-    const safeStr = rawStr.replace(/[^a-z0-9\-]/g, '');
-    return Buffer.from(safeStr).toString("base64")
-        .replace(/[\/+=]/g, '')
-        .substring(0, 50);
-};
-
-/**
- * True if this occurrence was already written under the legacy ID scheme.
- * Legacy IDs collide across dates and across long titles/venues sharing a prefix,
- * so the stored doc must match on day, title and venue to count as the same event.
- */
-async function existsUnderLegacyId(title, venue, dateKey) {
-    const snap = await db.collection("activities").doc(generateLegacyEventId(title, venue, dateKey)).get();
-    return snap.exists && isSameOccurrence(snap.data(), title, venue, dateKey);
-}
-
-/** Whether a stored activity is the given occurrence (same day, title and venue). */
-function isSameOccurrence(data, title, venue, dateKey) {
-    return typeof data.startTime === "number" &&
-        toDateKey(new Date(data.startTime * 1000)) === dateKey &&
-        normalizeKeyPart(data.title || "") === normalizeKeyPart(title) &&
-        normalizeKeyPart(data.venue || "") === normalizeKeyPart(venue);
-}
-
-/**
- * Whether an activity for this occurrence is already stored (under its current or legacy ID).
- * @param {FirebaseFirestore.DocumentReference} docRef - Ref for the current ID.
- * @param {string} dateKey - "YYYY-MM-DD" of the occurrence.
- */
-async function activityExists(docRef, title, venue, dateKey) {
-    const snap = await docRef.get();
-    return snap.exists || existsUnderLegacyId(title, venue, dateKey);
-}
-
-/**
- * Normalize various age labels into consistent ranges for the client
- */
-const normalizeAgeRange = (input) => {
-    if (!input) return null;
-    const s = String(input).toLowerCase();
-    if (/baby|babies|infant/.test(s)) return "0-18 months";
-    if (/toddler/.test(s)) return "18-36 months";
-    if (/preschool/.test(s)) return "3-5 years";
-    if (/all ages/.test(s)) return "All";
-    const match = s.match(/(\d+)\s*-\s*(\d+)\s*(months|month|years|year|y)/);
-    if (match) {
-        const start = match[1];
-        const end = match[2];
-        const unit = /month/.test(match[3]) ? "months" : "years";
-        return `${start}-${end} ${unit}`;
-    }
-    return null;
-};
-
-/**
- * Check if an ISO date is more than 2 weeks in the past (relaxed from original)
- * This allows backfilling of recent events and accepts events up to 2 weeks old
- */
-const isPastIsoDate = (iso, daysPastThreshold = 14) => {
-    const t = Date.parse(iso);
-    if (isNaN(t)) return true;
-    const threshold = Date.now() - (daysPastThreshold * 24 * 60 * 60 * 1000);
-    return t < threshold;
-};
 
 /**
  * Parse date string into Date object, handling various formats
@@ -386,134 +256,12 @@ const parseDate = (dateStr) => {
     return eventDate;
 };
 
-/**
- * Check if a date is valid and within acceptable range (up to 2 weeks in the past for backfilling)
- * @returns {boolean} True if date is valid and within range
- */
-const isValidFutureDate = (dateStr, daysPastThreshold = 14) => {
-    const eventDate = parseDate(dateStr);
-    if (!eventDate) return false;
-
-    // Accept dates up to 2 weeks in the past (for backfilling) or any future date
-    const threshold = Date.now() - (daysPastThreshold * 24 * 60 * 60 * 1000);
-    return eventDate.getTime() >= threshold;
-};
-
-/**
- * Helper to generate SHA-256 hash of content
- */
-const generateContentHash = (content) => {
-    return crypto.createHash("sha256").update(content, "utf8").digest("hex");
-};
-
-/**
- * Clean markdown content by removing dynamic elements before hashing.
- * This prevents false cache misses from timestamps, ads, session IDs, etc.
- */
-const cleanContentForHashing = (markdown) => {
-    // Remove common dynamic patterns that change on every page load
-    let cleaned = markdown
-        // Remove timestamps and dates (various formats)
-        .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/g, "")
-        .replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g, "")
-        .replace(
-            /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b/gi,
-            "",
-        )
-        // Remove "Last updated" sections
-        .replace(/last\s+updated:?\s*[^\n]*/gi, "")
-        .replace(/updated\s+on:?\s*[^\n]*/gi, "")
-        // Remove session/tracking IDs (common patterns)
-        .replace(/sessionid[=:]\s*[a-zA-Z0-9]+/gi, "")
-        .replace(/trackingid[=:]\s*[a-zA-Z0-9]+/gi, "")
-        .replace(/\b[a-f0-9]{32,64}\b/g, "") // MD5/SHA hashes
-        // Remove query parameters that might be dynamic
-        .replace(/\?[^\s\]]+/g, "")
-        // Normalize whitespace
-        .replace(/\s+/g, " ")
-        .trim();
-
-    return cleaned;
-};
-
-/**
- * Save activity to Firestore with deduplication
- */
-async function saveActivity(activityData, db) {
-    try {
-        const { title, venue, startTime } = activityData;
-        if (!title || !venue || !startTime) {
-            console.warn("⚠️ Skipping activity with missing required fields:", activityData);
-            return false;
-        }
-
-        // Generate unique ID
-        const eventDate = new Date(startTime * 1000);
-        const uniqueId = generateEventId(title, venue, toDateTimeKey(eventDate));
-
-        const docRef = db.collection("activities").doc(uniqueId);
-
-        // Only add if new
-        if (!(await activityExists(docRef, title, venue, toDateKey(eventDate)))) {
-            // Add geohash if coordinates available
-            if (activityData.latitude && activityData.longitude) {
-                activityData.geohash = geofire.geohashForLocation([
-                    activityData.latitude,
-                    activityData.longitude,
-                ]);
-                activityData.position = {
-                    geohash: activityData.geohash,
-                    geopoint: new admin.firestore.GeoPoint(
-                        activityData.latitude,
-                        activityData.longitude,
-                    ),
-                };
-                activityData.location = {
-                    name: venue,
-                    geohash: activityData.geohash,
-                    geopoint: new admin.firestore.GeoPoint(
-                        activityData.latitude,
-                        activityData.longitude,
-                    ),
-                };
-            }
-
-            // Ensure expireAt is set
-            if (!activityData.expireAt) {
-                const endSec = activityData.endTime || (startTime + 2 * 60 * 60);
-                activityData.expireAt = new Date(endSec * 1000 + 10 * 60 * 1000);
-            }
-
-            await docRef.set(activityData, { merge: true });
-            return true;
-        }
-        return false;
-    } catch (error) {
-        console.error("❌ Error saving activity:", error.message);
-        return false;
-    }
-}
-
 module.exports = {
-    GEMINI_MODEL,
-    GEMINI_MAX_OUTPUT_TOKENS,
     createRunBudget,
-    getReusableParsedEvents,
     getDynamicCoordinates,
-    generateEventId,
-    generateLegacyEventId,
-    isSameOccurrence,
-    activityExists,
     toDateKey,
-    toDateTimeKey,
     sessionDuration,
-    normalizeAgeRange,
-    isPastIsoDate,
     parseDate,
-    isValidFutureDate,
-    generateContentHash,
-    cleanContentForHashing,
-    saveActivity,
     validateCoordinates,
     db,
 };

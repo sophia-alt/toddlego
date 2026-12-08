@@ -30,8 +30,8 @@ A comprehensive Flutter application (Android and web) that helps parents find ac
 - **Real-time event discovery** from libraries, community centers, and online sources
 - **Location-based filtering** with customizable radius (5, 10, 25 miles)
 - **Distance-based sorting** to show nearest events first
-- **Automated data collection** via scheduled cloud functions
-- **Smart caching** to minimize API costs and improve performance
+- **Automated data collection** via daily cloud functions that read each calendar platform's structured feed
+- **Source monitoring** that emails the team when a source breaks
 
 ### Target Audience
 Parents and caregivers looking for activities for children aged 0-4 years in California, with primary focus on the San Francisco Bay Area.
@@ -39,8 +39,8 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 ### Tech Stack
 - **Frontend**: Flutter (Dart 3.10.4+)
 - **Backend**: Firebase (Firestore, Cloud Functions, Hosting)
-- **Data Pipeline**: Python scripts for initial data seeding
-- **APIs**: Google Maps, Gemini AI, Serper.dev
+- **Data Pipeline**: Structured adapters for BiblioCommons, LibCal, Communico, CivicPlus and The Events Calendar (no LLM)
+- **APIs**: Google Maps (geocoding new venues)
 
 ---
 
@@ -66,36 +66,29 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │
 │  │              Firestore Database                     │    │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────┐ │    │
-│  │  │ activities   │  │ url_registry │  │config_    │ │    │
-│  │  │              │  │              │  │cities     │ │    │
-│  │  │              │  │              │  │           │ │    │
-│  │  └──────────────┘  └──────────────┘  └──────────┘ │    │
-│  │  ┌──────────────┐                                   │    │
-│  │  │geocoding_    │                                   │    │
-│  │  │cache         │                                   │    │
-│  │  └──────────────┘                                   │    │
+│  │  activities · venues · series · source_health       │    │
+│  │  feedback · geocoding_cache                         │    │
 │  └────────────────────────────────────────────────────┘    │
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │
 │  │          Cloud Functions (Node.js)                  │    │
 │  │                                                      │    │
-│  │  • dailyLibraryScraper (Weekly)                     │    │
-│  │  • discoverCaliforniaLibraries (Monthly)            │    │
-│  │  • serperDevFetchAndFilterEvents (Weekly)           │    │
+│  │  • bibliocommonsRssSync   • libcalEventsSync        │    │
+│  │  • communicoEventsSync    • civicplusEventsSync     │    │
+│  │  • tecEventsSync          (all daily)               │    │
+│  │  • sourceHealthCheck (daily) • feedbackEmailer      │    │
 │  └────────────────────────────────────────────────────┘    │
 └───────────────────────┬──────────────────────────────────────┘
                         │
-                        │ Scheduled Jobs & Web Scraping
+                        │ Daily syncs of structured feeds
                         ▼
 ┌─────────────────────────────────────────────────────────────┐
-│              External APIs & Data Sources                    │
+│              External Data Sources                           │
 │                                                              │
-│  • Google Maps API (Geocoding, Places)                      │
-│  • Google Gemini AI (Event Extraction)                      │
-│  • Serper.dev (Web Search)                                  │
-│  • Jina Reader (Web Content Extraction)                     │
-│  • Library Websites (Direct Scraping)                       │
+│  • Library calendars: BiblioCommons, LibCal, Communico      │
+│  • City and park district calendars: CivicPlus              │
+│  • Museums and parks: The Events Calendar                   │
+│  • Google Maps API (geocoding new venues)                   │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -108,16 +101,14 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
    - State management
 
 2. **Application Layer** (Firebase Cloud Functions)
-   - Event discovery and aggregation
-   - Data processing and normalization
-   - Cache management
-   - API orchestration
+   - Daily syncs from calendar platforms
+   - Venue and weekly-series linking
+   - Source health tracking and alerts
 
 3. **Data Layer** (Firestore)
-   - Activity storage
-   - Configuration data
-   - Caching layers
-   - URL registry
+   - Activities, venues and weekly series
+   - Per-source health records
+   - Geocoding cache
 
 ---
 
@@ -134,18 +125,19 @@ apps/toddlego/
 │   └── firebase_options.dart    # Firebase configuration (generated)
 │
 ├── functions/                    # Firebase Cloud Functions
-│   ├── index.js                 # All cloud functions (1,516 lines)
-│   ├── package.json             # Node.js dependencies
-│   └── node_modules/            # NPM packages
+│   ├── index.js                 # Exports every function
+│   ├── jobs/                    # One scheduled job per calendar platform, plus alerts and feedback email
+│   ├── sources/                 # Platform adapters: fetch a feed and map it to activities
+│   ├── utils/                   # Venues, weekly series, source health, shared sync logic
+│   ├── test/                    # Offline tests with recorded fixtures
+│   └── package.json             # Node.js dependencies
 │
-├── scripts/                      # Python data pipeline scripts
-│   ├── import_ca_cities.py      # Import CA cities from official source
-│   ├── seed_bayarea_cities.py   # Seed Bay Area cities for testing
-│   ├── add_county_to_cities.py  # Add county information to cities
-│   ├── filter_bayarea_cities.py # Filter to Bay Area cities only
+├── scripts/                      # Python utilities
+│   ├── import_library_sources.py # Library systems and branches from IMLS survey data
 │   ├── delete_activities.py     # Utility to delete activities
+│   ├── deploy_web.sh            # Build and publish the web app
 │   ├── requirements.txt         # Python dependencies
-│   └── service-account-key.json # Firebase Admin SDK key
+│   └── service-account-key.json # Firebase Admin SDK key (not committed)
 │
 ├── android/                      # Android platform-specific code
 ├── ios/                          # iOS platform-specific code
@@ -188,54 +180,26 @@ apps/toddlego/
   - Supports both flat and nested data structures (backward compatibility)
   - Validation and error handling
 
-#### Backend (`functions/index.js`) (1,516 lines)
+#### Backend (`functions/`)
 
-**Helper Functions**:
-- `getDynamicCoordinates()` - Geocoding with caching (6-month TTL)
-- `generateEventId()` - Unique event ID generation
-- `normalizeAgeRange()` - Age range standardization
-- `cleanContentForHashing()` - Content normalization for caching
-- `generateContentHash()` - SHA-256 hashing for cache keys
+See [PIPELINE_SETUP.md](PIPELINE_SETUP.md) for the full source list, schedules, and how to add a source.
 
-**Active Cloud Functions**:
+**Sync jobs** (`functions/jobs/`, each daily): `bibliocommonsRssSync`, `tecEventsSync`, `libcalEventsSync`, `communicoEventsSync`, `civicplusEventsSync`. Each one:
+- reads every configured library, site or city through its platform adapter in `functions/sources/`,
+- keeps events for young children in the next 60 days,
+- resolves the venue (`utils/venues.js`) and links weekly sessions into a series (`utils/series.js`),
+- removes events the source has cancelled or no longer lists,
+- records how the run went in `source_health` (`utils/sourceHealth.js`).
 
-1. **`dailyLibraryScraper`**
-   - **Schedule**: Weekly (Wednesdays 03:00 UTC)
-   - **Purpose**: Scrapes library websites for toddler events
-   - **Process**:
-     - Reads from `url_registry` collection
-     - Fetches website content via Jina Reader
-     - Uses Gemini AI to extract events
-     - Caches content hashes to avoid reprocessing
-     - Batch uploads to `activities` collection
+**Other functions**:
+- `sourceHealthCheck` (daily): emails the team when a source stops running, fails or returns no events twice in a row, or when upcoming activities drop by half.
+- `feedbackEmailer`: emails each in-app feedback report to the team inbox.
 
-2. **`discoverCaliforniaLibraries`** (Lines 531-692)
-   - **Schedule**: Monthly (1st of month 00:00 UTC)
-   - **Purpose**: Discovers library websites using Google Places API
-   - **Process**:
-     - Iterates through `config_cities` collection
-     - Searches for libraries and parks
-     - Stores URLs in `url_registry` for daily scraper
+#### Scripts (`scripts/`)
 
-3. **`serperDevFetchAndFilterEvents`** (Lines 694-1110)
-   - **Schedule**: Every Sunday at midnight UTC
-   - **Purpose**: Searches web for toddler events by county
-   - **Process**:
-     - Uses 2 targeted queries per county (optimized from 5)
-     - Extracts events using Gemini AI
-     - Geocodes locations with fallback
-     - Filters and validates events
-     - Deduplicates before saving
-
-
-#### Data Pipeline (`scripts/`)
-
-**Python Scripts**:
-- **`import_ca_cities.py`**: Imports all CA cities from official data source
-- **`seed_bayarea_cities.py`**: Seeds 70+ Bay Area cities for testing
-- **`add_county_to_cities.py`**: Adds county information to city documents
-- **`filter_bayarea_cities.py`**: Filters to Bay Area cities only
-- **`delete_activities.py`**: Utility to clean up activities collection
+- **`import_library_sources.py`**: Builds `library_systems` and `library_branches` from the IMLS Public Libraries Survey
+- **`delete_activities.py`**: Utility to clean up the activities collection
+- **`deploy_web.sh`**: Builds the web app and publishes it under `/app`
 
 ---
 
@@ -290,35 +254,24 @@ Stream<QuerySnapshot> _activitiesTodayAndFuture() {
 { location: { geopoint: GeoPoint(...) } }    // Nested
 ```
 
-### 4. **Aggressive Caching Strategy**
+### 4. **Structured Feeds Instead of Scraping**
 
-**Decision**: Cache geocoding results for 6 months, content hashes indefinitely
-
-**Rationale**:
-- Venue locations rarely change
-- Reduces Google Maps API costs significantly
-- Improves response times
-- Content hashing prevents reprocessing unchanged websites
-
-**Implementation**:
-- Geocoding cache: `geocoding_cache` collection (6-month TTL)
-- Content cache: Stored in `url_registry` documents (content_hash)
-
-### 5. **Rate Limiting & Cost Optimization**
-
-**Decision**: Reduce API calls, add delays, disable expensive functions
+**Decision**: Read each calendar platform's own feed (RSS, iCalendar, JSON) with a per-platform adapter; no LLM
 
 **Rationale**:
-- Prevent hitting API rate limits
-- Control costs (Google Maps API charges per request)
-- Ensure reliable execution
-- Stay under Serper.dev quota (250 queries/month)
+- No per-event cost, and no invented or misread events
+- One adapter covers every organization on that platform
+- Platform event IDs make cancellations and schedule changes detectable
 
-**Changes Applied**:
-- Serper.dev: Reduced from 5 to 2 queries per county
-- Added 1.5-2s delays between API calls
-- Limited results processing (30 per county for Gemini)
-- Disabled expensive Google Places Events function
+**Rules**: only feeds a site publishes for the purpose; `robots.txt` and crawl delays are respected; a site that disallows crawlers or answers 403 is left out.
+
+### 5. **Venue Reuse and Geocoding Cache**
+
+**Decision**: Store each venue once and reuse its coordinates
+
+**Rationale**:
+- Most feeds supply branch coordinates, so nothing is geocoded
+- CivicPlus venues are free text; each new one is geocoded once, with a per-run cap, then found by name
 
 ### 6. **Error Handling Strategy**
 
@@ -413,30 +366,22 @@ class Activity {
 
 ### Supporting Collections
 
-**`config_cities`** - California cities configuration
-```javascript
-{
-  name: "San Francisco, CA",
-  status: "pending" | "scanning" | "complete" | "error",
-  county: "San Francisco County, CA",
-  last_scanned: Timestamp,
-  libraries_found: number,
-  // ... other metadata
-}
-```
+**`venues`** - One doc per venue, with coordinates and street address; activities reference it by `venueId`
 
-**`url_registry`** - Library websites to scrape
+**`series`** - Weekly programs (same venue, title, weekday and start time), with an RRULE; activities reference one by `seriesId`
+
+**`source_health`** - One doc per library, site or city, written by every sync run
 ```javascript
 {
-  url_hash: "https://oaklandlibrary.org/events",
-  venue_name: "Oakland Public Library",
-  city: "Oakland, CA",
-  latitude: 37.8044,
-  longitude: -122.2712,
-  content_hash: "abc123...",  // SHA-256 hash
-  last_parsed: 1704067200,
-  event_count: 5,
-  // ... other metadata
+  source: "libcal",
+  tenant: "sanleandro",
+  lastRunAt: 1796760618,        // Unix seconds
+  lastSuccessAt: 1796760618,
+  lastStatus: "ok" | "empty" | "error",
+  lastCount: 38,                // events kept by the last successful run
+  lastError: null,
+  consecutiveFailures: 0,
+  consecutiveEmpty: 0
 }
 ```
 
@@ -463,28 +408,13 @@ class Activity {
    - **Hosting**: Web app deployment
 
 2. **Google Maps API**
-   - **Geocoding**: Convert addresses to coordinates
-   - **Places API**: Discover venues (used in discovery function)
-   - **Caching**: 6-month TTL to minimize costs
-   - **Usage**: ~600-900 requests/month (mostly cached)
+   - **Geocoding**: Coordinates for new CivicPlus venues, once each
+   - **Caching**: Venues are reused by name; results also cached for 6 months
 
-3. **Google Gemini AI**
-   - **Model**: `gemini-2.0-flash`
-   - **Purpose**: Extract events from unstructured content
-   - **Usage**: Only when content changes (cached)
-   - **Estimated**: ~300 calls/month
-
-4. **Serper.dev API**
-   - **Purpose**: Web search for toddler events
-   - **Quota**: 250 queries/month (free tier)
-   - **Usage**: 64 queries/month (2 queries × 8 counties × 4 weeks)
-   - **Status**: Well under limit (26% usage)
-
-5. **Jina Reader API**
-   - **Purpose**: Extract clean markdown from library websites
-   - **Usage**: ~50 requests/day (daily scraper)
-   - **Caching**: Content hashing prevents reprocessing
-
+3. **Calendar platforms** (public feeds, no API keys)
+   - **BiblioCommons** (RSS), **Springshare LibCal** (JSON), **Communico** (JSON): library events
+   - **CivicPlus** (iCalendar): city and park district calendars
+   - **The Events Calendar** (JSON): museums and parks
 
 ---
 
@@ -494,7 +424,7 @@ class Activity {
 
 1. **Real-Time Event Discovery**
    - Automatic event updates via Firestore streams
-   - Multiple data sources (libraries, web search, APIs)
+   - Multiple data sources (libraries, cities, park districts, museums)
    - Scheduled data collection
 
 2. **Location-Based Filtering**
@@ -514,7 +444,6 @@ class Activity {
 
 4. **Smart Caching**
    - Geocoding cache (6-month TTL)
-   - Content hash caching (prevents reprocessing)
    - Distance calculation caching
 
 5. **Error Handling**
@@ -541,9 +470,8 @@ class Activity {
 ### Firebase Secrets
 
 Required secrets (set via `firebase functions:secrets:set`):
-- `GEMINI_API_KEY` - Google Gemini AI API key
-- `GOOGLE_MAPS_API_KEY` - Google Maps API key
-- `SERPER_DEV_API_KEY` - Serper.dev API key
+- `GOOGLE_MAPS_API_KEY` - Google Maps API key (geocoding new CivicPlus venues)
+- `FEEDBACK_GMAIL_APP_PASSWORD` - Gmail app password for feedback and pipeline alert emails
 
 ### Environment Variables
 
@@ -552,9 +480,8 @@ Required secrets (set via `firebase functions:secrets:set`):
 - Contains Firebase project configuration
 - Platform-specific implementations
 
-**Cloud Functions** (`functions/index.js`):
+**Cloud Functions** (`functions/utils/secrets.js`):
 - Secrets accessed via `defineSecret()` and `.value()`
-- Fallback to `process.env` for local development
 
 ### Flutter Dependencies (`pubspec.yaml`)
 
@@ -573,10 +500,10 @@ Required secrets (set via `firebase functions:secrets:set`):
 **Core**:
 - `firebase-admin: ^13.6.0`
 - `firebase-functions: ^7.0.0`
-- `@google/generative-ai: ^0.24.1`
 - `@googlemaps/google-maps-services-js: ^3.4.2`
-- `axios: ^1.13.2`
 - `geofire-common: ^6.0.0`
+- `nodemailer: ^10.0.10`
+- `xml2js: ^0.6.2`
 
 **Python Dependencies** (`scripts/requirements.txt`):
 - `firebase-admin: 6.4.0`
@@ -634,44 +561,23 @@ cd ..
 firebase deploy --only functions
 
 # Or deploy specific function
-firebase deploy --only functions:dailyLibraryScraper
+firebase deploy --only functions:libcalEventsSync
 ```
 
 ### Set Firebase Secrets
 
 ```bash
 # Set each secret (you'll be prompted to enter the value)
-firebase functions:secrets:set GEMINI_API_KEY
 firebase functions:secrets:set GOOGLE_MAPS_API_KEY
-firebase functions:secrets:set SERPER_DEV_API_KEY
+firebase functions:secrets:set FEEDBACK_GMAIL_APP_PASSWORD
 
 # View all secrets
 firebase functions:secrets:access
 ```
 
-### Initial Data Setup
+### Data Pipeline
 
-**See [PIPELINE_SETUP.md](PIPELINE_SETUP.md)** for a step-by-step guide to get more activities showing in the app.
-
-1. **Seed Cities** (one-time):
-   ```bash
-   cd scripts
-   python import_ca_cities.py
-   # OR for Bay Area only:
-   python seed_bayarea_cities.py
-   # OR use Node (no Python): node functions/seed-config-cities.js
-   ```
-
-2. **Run Discovery** (or wait for scheduled run):
-   ```bash
-   # Trigger manually via Firebase Console
-   # Or wait for monthly scheduled run (1st of month 00:00 UTC)
-   ```
-
-3. **Verify Setup**:
-   - Check `config_cities` collection in Firestore
-   - Check `url_registry` collection after discovery
-   - Check `activities` collection after scrapers run
+**See [PIPELINE_SETUP.md](PIPELINE_SETUP.md)** for the sources, their schedules, how to add one, and monitoring. Once the functions are deployed, the daily syncs fill `activities` with no further setup.
 
 ---
 
@@ -694,20 +600,17 @@ firebase functions:secrets:access
    flutter test
    ```
 
-2. **Cloud Functions** (Emulator):
+2. **Cloud Functions**:
    ```bash
    cd functions
-   
+
    # Install dependencies
    npm install
-   
-   # Start emulator
-   firebase emulators:start --only functions
-   
-   # In another terminal, test function
-   firebase functions:shell
-   > dailyLibraryScraper()
+
+   # Run the offline tests
+   npm test
    ```
+   To try a source against its live feed without touching Firestore, use a dry run (see [PIPELINE_SETUP.md](PIPELINE_SETUP.md)).
 
 3. **Python Scripts**:
    ```bash
@@ -721,7 +624,7 @@ firebase functions:secrets:access
    pip install -r requirements.txt
    
    # Run script
-   python import_ca_cities.py
+   python import_library_sources.py --dry-run
    ```
 
 ### Testing
@@ -732,12 +635,10 @@ firebase functions:secrets:access
 - Integration tests: Full app flow
 
 **Cloud Functions**:
-- **📖 See `functions/TESTING_GUIDE.md` for comprehensive testing guide**
-- Use Firebase Functions emulator: `firebase emulators:start --only functions`
-- Test manually: `node functions/invoke-function.js <functionName>`
+- Offline tests with recorded fixtures: `cd functions && npm test`
+- Dry-run a source against its live feed: see [PIPELINE_SETUP.md](PIPELINE_SETUP.md)
 - Check results: `node functions/check-results.js`
 - Monitor logs: `firebase functions:log`
-- Test via Firebase Console: Functions → Test tab
 
 **Python Scripts**:
 - Run with test data first
@@ -786,9 +687,8 @@ npx prettier --write index.js
    - Batch processing
    - Caching to minimize API usage
 
-4. **Content Caching**
-   - SHA-256 hashing for content changes
-   - Skip Gemini processing if content unchanged
+4. **Venue Caching**
+   - Venues are stored once and reused by name
    - 6-month geocoding cache
 
 ### Scalability
@@ -796,7 +696,7 @@ npx prettier --write index.js
 **Current Scale**:
 - ~100-200 events per day
 - ~700-1000 events total in database
-- ~50-100 libraries in registry
+- 31 libraries, cities and sites across 5 calendar platforms
 
 **Future Scaling**:
 - Consider Firestore geohash queries for location filtering
@@ -831,11 +731,6 @@ service cloud.firestore {
     match /activities/{activityId} {
       allow read: if true;  // Public read
       allow write: if false;  // Only via Admin SDK
-    }
-    
-    match /config_cities/{cityId} {
-      allow read: if true;
-      allow write: if false;
     }
     
     // Other collections...
@@ -942,9 +837,8 @@ service cloud.firestore {
 
 ## 🙏 Acknowledgments
 
-- California Open Data Portal for city data
+- IMLS Public Libraries Survey for library data
 - Google Maps API for geocoding
-- Google Gemini AI for event extraction
 - All the libraries and community centers providing toddler activities
 
 ---
