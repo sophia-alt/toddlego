@@ -2,11 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../calendar_link.dart';
 import '../feedback.dart';
 import '../filters.dart';
 import '../models/activity.dart';
 import '../theme.dart';
 import '../widgets/components.dart';
+import '../widgets/favorite_button.dart';
 import 'feedback_screen.dart';
 
 class ActivityDetailScreen extends StatelessWidget {
@@ -50,6 +52,7 @@ class ActivityDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          FavoriteButton(activityId: a.id),
           IconButton(
             icon: const Icon(Icons.feedback_outlined),
             tooltip: 'Report a problem with this activity',
@@ -123,10 +126,7 @@ class ActivityDetailScreen extends StatelessWidget {
                     onTap: () => _open(context, mapsUri),
                   ),
                 const SizedBox(height: 16),
-                Text(
-                  formatWhen(a, now),
-                  style: const TextStyle(fontSize: 19),
-                ),
+                Text(formatWhen(a, now), style: const TextStyle(fontSize: 19)),
                 if (trip != null) ...[
                   const SizedBox(height: 12),
                   TripStatusBadge(status: trip),
@@ -192,28 +192,19 @@ class ActivityDetailScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Nothing to plan for once it is over
+                if (status?.state != TimeState.ended) ...[
+                  const SizedBox(height: 14),
+                  _SecondaryButton(
+                    label: 'Add to Google Calendar',
+                    onPressed: () => _open(context, googleCalendarUri(a)),
+                  ),
+                ],
                 if (hasSource) ...[
                   const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.text,
-                        side: const BorderSide(
-                          color: AppColors.border,
-                          width: 1.5,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      onPressed: () => _open(context, sourceUri),
-                      child: const Text(
-                        'View official event page',
-                        style: TextStyle(fontSize: 18),
-                      ),
-                    ),
+                  _SecondaryButton(
+                    label: 'View official event page',
+                    onPressed: () => _open(context, sourceUri),
                   ),
                 ],
               ],
@@ -269,6 +260,32 @@ class _VenueAddressState extends State<_VenueAddress> {
           ),
         );
       },
+    );
+  }
+}
+
+class _SecondaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+
+  const _SecondaryButton({required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.text,
+          side: const BorderSide(color: AppColors.border, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(label, style: const TextStyle(fontSize: 18)),
+      ),
     );
   }
 }

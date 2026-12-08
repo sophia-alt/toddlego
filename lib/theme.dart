@@ -21,6 +21,7 @@ abstract final class AppColors {
   static const warnBorder = Color(0xFFFECACA);
   static const warnText = Color(0xFFDC2626);
   static const ongoing = Color(0xFF059669);
+  static const saved = Color(0xFFEF4444);
 }
 
 ThemeData buildAppTheme() {

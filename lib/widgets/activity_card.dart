@@ -4,6 +4,7 @@ import '../filters.dart';
 import '../models/activity.dart';
 import '../theme.dart';
 import 'components.dart';
+import 'favorite_button.dart';
 
 /// Home list card: time tag, art, title, venue, when, length / drive time / age /
 /// indoor, trip and booking badges. Ended activities are dimmed.
@@ -60,18 +61,31 @@ class ActivityCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (status != null) ...[
-                          TimeStatusTag(status: status),
-                          const SizedBox(height: 6),
-                        ],
-                        Text(
-                          a.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (status != null) ...[
+                                    TimeStatusTag(status: status),
+                                    const SizedBox(height: 6),
+                                  ],
+                                  Text(
+                                    a.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            FavoriteButton(activityId: a.id, compact: true),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(
