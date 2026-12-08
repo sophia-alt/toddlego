@@ -29,7 +29,8 @@ class Activity {
 
   /// Room or area inside the venue, e.g. "Children's Area" (`locationDetails`).
   final String? locationDetails;
-  final String? seriesId; // doc in `series` when this is one session of a weekly program
+  final String?
+  seriesId; // doc in `series` when this is one session of a weekly program
   final String? recurrence; // RRULE of that series, e.g. FREQ=WEEKLY;BYDAY=WE
 
   /// True when the source listed no end time, so [endTime] is a typical length

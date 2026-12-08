@@ -282,7 +282,10 @@ TripStatus? tripStatus(Activity a, DateTime now, {int? driveMinutes}) {
   final warn = lateMin * 2 >= a.durationMinutes;
   if (nowSec >= a.startTime) {
     final leftMin = ((a.endTime - arriveSec) / 60).ceil();
-    return (text: "You'd arrive with ~${formatMinutes(leftMin)} left", warn: warn);
+    return (
+      text: "You'd arrive with ~${formatMinutes(leftMin)} left",
+      warn: warn,
+    );
   }
   return (
     text: "You'd arrive ~${formatMinutes(lateMin)} after it starts",
