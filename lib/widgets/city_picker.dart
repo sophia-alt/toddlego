@@ -47,9 +47,7 @@ class _CityPickerState extends State<_CityPicker> {
     final cities = searchCities(_query, from: device);
     // Keep the search field above the keyboard
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.75,

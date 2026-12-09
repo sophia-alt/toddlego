@@ -188,7 +188,7 @@ See [PIPELINE_SETUP.md](PIPELINE_SETUP.md) for the full source list, schedules, 
 - reads every configured library, site or city through its platform adapter in `functions/sources/`,
 - keeps events for young children in the next 60 days,
 - resolves the venue (`utils/venues.js`) and links weekly sessions into a series (`utils/series.js`),
-- removes events the source has cancelled or no longer lists,
+- stamps each event it found with `lastVerifiedAt`, marks events the source has cancelled, and removes ones it no longer lists,
 - records how the run went in `source_health` (`utils/sourceHealth.js`).
 
 **Other functions**:

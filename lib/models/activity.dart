@@ -29,12 +29,21 @@ class Activity {
 
   /// Room or area inside the venue, e.g. "Children's Area" (`locationDetails`).
   final String? locationDetails;
-  final String? seriesId; // doc in `series` when this is one session of a weekly program
+  final String?
+  seriesId; // doc in `series` when this is one session of a weekly program
   final String? recurrence; // RRULE of that series, e.g. FREQ=WEEKLY;BYDAY=WE
 
   /// True when the source listed no end time, so [endTime] is a typical length
   /// for this kind of program (e.g. 30 min for a storytime), not the real end.
   final bool durationEstimated;
+
+  /// True when the organizer cancelled this session (`cancelled`). It stays
+  /// listed, marked as cancelled, until its end time has passed.
+  final bool cancelled;
+
+  /// When the source last listed this activity (`lastVerifiedAt`, Unix
+  /// seconds); null for activities stored before this was recorded.
+  final int? lastVerifiedAt;
 
   /// Age range in years as [min, max] (`age_range`), when the source gives one.
   final List<num>? ageRangeYears;
@@ -65,6 +74,8 @@ class Activity {
     this.seriesId,
     this.recurrence,
     this.durationEstimated = false,
+    this.cancelled = false,
+    this.lastVerifiedAt,
     this.ageRangeYears,
     this.tags = const [],
   });
@@ -152,6 +163,8 @@ class Activity {
         seriesId: data['seriesId'] as String?,
         recurrence: recurrence,
         durationEstimated: durationEstimated,
+        cancelled: data['cancelled'] == true,
+        lastVerifiedAt: (data['lastVerifiedAt'] as num?)?.toInt(),
         ageRangeYears: (data['age_range'] is List)
             ? (data['age_range'] as List).whereType<num>().toList()
             : null,

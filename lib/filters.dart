@@ -203,6 +203,29 @@ String formatWhen(Activity a, DateTime now) {
   return '${formatDay(start, now)} · ${formatTimeRange(a)}';
 }
 
+/// "Checked with the organizer's calendar today" (or "yesterday", "3 days
+/// ago"): when the source last listed this activity. Null when unknown.
+String? formatLastChecked(Activity a, DateTime now) {
+  final sec = a.lastVerifiedAt;
+  if (sec == null) return null;
+  final checked = DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+  final days = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime(checked.year, checked.month, checked.day)).inDays;
+  final when = days <= 0
+      ? 'today'
+      : days == 1
+      ? 'yesterday'
+      : '$days days ago';
+  return "Checked with the organizer's calendar $when";
+}
+
+/// Whether an activity goes below the live ones in a list: over or cancelled.
+bool isOverOrCancelled(Activity a, DateTime now) =>
+    a.cancelled || a.endTime <= now.millisecondsSinceEpoch ~/ 1000;
+
 /// "45 min", "1 hr", "1 hr 30 min".
 String formatMinutes(int minutes) {
   if (minutes < 60) return '$minutes min';
@@ -218,14 +241,16 @@ String? formatDuration(Activity a) {
 }
 
 /// Where an activity is relative to now, for the tag above its title.
-enum TimeState { upcoming, ongoing, ended }
+enum TimeState { upcoming, ongoing, ended, cancelled }
 
 typedef TimeStatus = ({TimeState state, String label});
 
 /// "Upcoming · in 25 min" (starts within the hour), "Ongoing · 15 min left",
 /// or "Ended"; null for all-day events and ones starting more than an hour out.
 /// With an estimated end, "Ongoing" says when it started and "Ended" is hedged.
+/// A cancelled activity is "Cancelled", whenever it was due.
 TimeStatus? timeStatus(Activity a, DateTime now) {
+  if (a.cancelled) return (state: TimeState.cancelled, label: 'Cancelled');
   if (a.isAllDay == true) return null;
   final nowSec = now.millisecondsSinceEpoch ~/ 1000;
   if (nowSec >= a.endTime) {
@@ -263,7 +288,7 @@ typedef TripStatus = ({String text, bool warn});
 /// Status for a trip started at [now], or null when there is nothing to say
 /// (no drive time, you arrive before it starts, all day, or already over).
 TripStatus? tripStatus(Activity a, DateTime now, {int? driveMinutes}) {
-  if (a.isAllDay == true || driveMinutes == null) return null;
+  if (a.cancelled || a.isAllDay == true || driveMinutes == null) return null;
   final nowSec = now.millisecondsSinceEpoch ~/ 1000;
   if (nowSec >= a.endTime) return null;
   final arriveSec = nowSec + driveMinutes * 60;
@@ -282,7 +307,10 @@ TripStatus? tripStatus(Activity a, DateTime now, {int? driveMinutes}) {
   final warn = lateMin * 2 >= a.durationMinutes;
   if (nowSec >= a.startTime) {
     final leftMin = ((a.endTime - arriveSec) / 60).ceil();
-    return (text: "You'd arrive with ~${formatMinutes(leftMin)} left", warn: warn);
+    return (
+      text: "You'd arrive with ~${formatMinutes(leftMin)} left",
+      warn: warn,
+    );
   }
   return (
     text: "You'd arrive ~${formatMinutes(lateMin)} after it starts",

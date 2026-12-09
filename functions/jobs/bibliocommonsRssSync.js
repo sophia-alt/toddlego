@@ -5,6 +5,7 @@ const { linkSeries, seriesOccurrence } = require("../utils/series");
 const bc = require("../sources/bibliocommons");
 const { writeQueue } = require("../utils/writeQueue");
 const { tracked } = require("../utils/sourceHealth");
+const { verifiedFields, markCancelled, removeUnlisted, storedActivities } = require("../utils/sourceSync");
 
 const TIMEOUT_SECONDS = 1800;
 
@@ -19,7 +20,7 @@ const SUPERSEDED_SOURCES = ["city_calendar", "web_scrape"];
 
 /**
  * Syncs one library: upserts its young-children events (with venue and weekly series),
- * removes events it has cancelled or no longer lists, and removes Gemini-scraped
+ * marks events it has cancelled, removes events it no longer lists, and removes Gemini-scraped
  * activities it supersedes.
  * @param {{tenant: string, audienceIds: string[], websiteHosts: string[]}} config
  * @param {{dryRun?: boolean}} options - dryRun fetches and maps the feed but reads/writes
@@ -75,6 +76,7 @@ async function syncTenant(config, { dryRun = false } = {}) {
         queue.set(db.collection("activities").doc(o.activityId), {
             ...o.activity,
             ...venueLocationFields(o.resolved, o.activity.venue),
+            ...verifiedFields(nowSec),
             seriesId: series ? series.seriesId : null,
             type: series ? "recurring" : "one_time",
             timing: {
@@ -87,24 +89,14 @@ async function syncTenant(config, { dryRun = false } = {}) {
         }, { merge: true });
     });
 
-    cancelledIds.forEach((id) => queue.delete(db.collection("activities").doc(id)));
+    const previous = await storedActivities("bibliocommons", tenant);
+    const markedCancelled = markCancelled(queue, previous, cancelledIds, nowSec);
 
     // Upcoming events from an earlier run that the library no longer lists were removed by it.
     // Only judged on a complete read of the feed, so a capped read never deletes real events.
-    let removed = 0;
-    if (complete) {
-        const listed = new Set(occurrences.map((o) => o.activityId));
-        const previous = await db.collection("activities")
-            .where("source", "==", "bibliocommons")
-            .where("tenant", "==", tenant)
-            .get();
-        for (const doc of previous.docs) {
-            if (!listed.has(doc.id) && doc.data().startTime > nowSec) {
-                queue.delete(doc.ref);
-                removed++;
-            }
-        }
-    }
+    const removed = complete
+        ? removeUnlisted(queue, previous, occurrences.map((o) => o.activityId), cancelledIds, nowSec)
+        : 0;
 
     // Gemini-scraped activities for this library that the feed now covers
     let superseded = 0;
@@ -125,6 +117,7 @@ async function syncTenant(config, { dryRun = false } = {}) {
             upserted: occurrences.length,
             venues: new Set(occurrences.map((o) => o.resolved.venueId)).size,
             series: seriesIds.size,
+            markedCancelled,
             removed,
             superseded,
             skipped,

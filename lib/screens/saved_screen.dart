@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../favorites.dart';
+import '../filters.dart';
 import '../models/activity.dart';
 import '../theme.dart';
 import '../widgets/activity_card.dart';
@@ -84,14 +85,13 @@ class _SavedScreenState extends State<SavedScreen> {
             listenable: Favorites.instance,
             builder: (context, _) {
               final now = DateTime.now();
-              final nowSec = now.millisecondsSinceEpoch ~/ 1000;
               final items =
                   snapshot.data!
                       .where((a) => Favorites.instance.contains(a.id))
                       .toList()
                     ..sort((x, y) {
-                      final xEnded = x.endTime <= nowSec;
-                      final yEnded = y.endTime <= nowSec;
+                      final xEnded = isOverOrCancelled(x, now);
+                      final yEnded = isOverOrCancelled(y, now);
                       if (xEnded != yEnded) return xEnded ? 1 : -1;
                       return x.startTime.compareTo(y.startTime);
                     });

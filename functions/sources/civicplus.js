@@ -241,7 +241,7 @@ const activityId = (cityId, uid) => `civicplus_${cityId}_${uid}`;
  *   `categoryId`.
  * @returns {null|{activityId, activity, venue, cancelled?}} null when the event is not for
  *   young children or cannot be placed; { cancelled: true } when the city marked it
- *   cancelled, so a saved copy can be removed.
+ *   cancelled, so a stored copy can be marked cancelled.
  */
 function buildActivity(city, event, { nowSec }) {
     const title = clean(event.summary);

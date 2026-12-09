@@ -36,6 +36,7 @@ class ActivityDetailScreen extends StatelessWidget {
     final ages = formatAge(a);
     final now = DateTime.now();
     final status = timeStatus(a, now);
+    final lastChecked = formatLastChecked(a, now);
     final trip = tripStatus(
       a,
       now,
@@ -126,7 +127,20 @@ class ActivityDetailScreen extends StatelessWidget {
                     onTap: () => _open(context, mapsUri),
                   ),
                 const SizedBox(height: 16),
-                Text(formatWhen(a, now), style: const TextStyle(fontSize: 19)),
+                Text(
+                  formatWhen(a, now),
+                  style: TextStyle(
+                    fontSize: 19,
+                    decoration: a.cancelled ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                if (a.cancelled) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'The organizer cancelled this session.',
+                    style: TextStyle(fontSize: 17, color: AppColors.warnText),
+                  ),
+                ],
                 if (trip != null) ...[
                   const SizedBox(height: 12),
                   TripStatusBadge(status: trip),
@@ -192,8 +206,8 @@ class ActivityDetailScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                // Nothing to plan for once it is over
-                if (status?.state != TimeState.ended) ...[
+                // Nothing to plan for once it is over or called off
+                if (status?.state != TimeState.ended && !a.cancelled) ...[
                   const SizedBox(height: 14),
                   _SecondaryButton(
                     label: 'Add to Google Calendar',
@@ -205,6 +219,19 @@ class ActivityDetailScreen extends StatelessWidget {
                   _SecondaryButton(
                     label: 'View official event page',
                     onPressed: () => _open(context, sourceUri),
+                  ),
+                ],
+                if (lastChecked != null) ...[
+                  const SizedBox(height: 20),
+                  Center(
+                    child: Text(
+                      lastChecked,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                   ),
                 ],
               ],

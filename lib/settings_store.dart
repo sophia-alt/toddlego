@@ -25,6 +25,7 @@ class AppSettings {
 class SettingsStore {
   static const _timeFrame = 'filters.timeFrame';
   static const _ageBand = 'filters.ageBand';
+
   /// Written by earlier versions; removed on the next save.
   static const _indoorOnly = 'filters.indoorOnly';
   static const _distance = 'filters.distance';

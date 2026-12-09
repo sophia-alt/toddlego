@@ -15,7 +15,7 @@ const MAX_GEOCODES_PER_RUN = 150;
 
 /**
  * Syncs one CivicPlus city: upserts its events for young children and families (with venue
- * and weekly series), removes events it has cancelled or no longer lists, and removes
+ * and weekly series), marks events it has cancelled, removes events it no longer lists, and removes
  * Gemini-scraped activities it supersedes.
  * @param {Object} city - Entry from civicplus.CIVICPLUS_CITIES.
  * @param {{dryRun?: boolean, fetchImpl?: Function, apiKey?: string, budget?: Object}} options -

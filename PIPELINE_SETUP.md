@@ -13,7 +13,7 @@ Every activity in the app comes from a calendar platform's own structured feed (
 | `civicplusEventsSync` | CivicPlus (iCalendar) | 11:00 | 12 city and park district calendars |
 | `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
 
-Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, and removes events the source has cancelled or no longer lists. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.
+Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, stamps each event it found with `lastVerifiedAt`, marks stored events the source has cancelled (`cancelled: true`, shown as cancelled in the app until they end), and removes events the source no longer lists. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.
 
 ## 2. Rules for adding a source
 
