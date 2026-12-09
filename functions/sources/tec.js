@@ -12,6 +12,7 @@
 
 const { sessionDuration } = require("../utils/duration");
 const { decodeEntities, excerpt } = require("../utils/html");
+const { pacificToSec } = require("../utils/pacificTime");
 
 const USER_AGENT = "ToddleGoBot/0.1 (family events listing; links back to each event page)";
 
@@ -26,6 +27,8 @@ const USER_AGENT = "ToddleGoBot/0.1 (family events listing; links back to each e
  * - includeCategories: when set, only events in one of these categories are kept (for sites
  *   whose calendars are mostly for grown-ups).
  * - enabled: false to keep a site's config but skip it in the daily sync (with the reason).
+ * - localTimes: read the listed local times as Pacific time, for a site whose time zone
+ *   setting is a fixed offset ("UTC-7"), which makes its UTC times an hour off in winter.
  */
 const TEC_SITES = [
     {
@@ -105,12 +108,31 @@ const TEC_SITES = [
         costNote: "Included with museum admission",
         category: "Museum Program",
     },
+    {
+        id: "envvolunteers",
+        baseUrl: "https://www.environmentalvolunteers.org",
+        venue: {
+            name: "Environmental Volunteers EcoCenter",
+            address: "2560 Embarcadero Rd, Palo Alto, CA 94303",
+            lat: 37.4564065,
+            lng: -122.1084501,
+        },
+        venueType: "nature_center",
+        isIndoor: false, // hands-on tables on the deck, and walks in the Baylands
+        crawlDelaySec: 10, // robots.txt: Crawl-delay: 10
+        localTimes: true, // the site's time zone is "UTC-7" all year
+        // Drop-in science mornings and family nature walks
+        ageRange: "All",
+        ageRangeYears: null,
+        costNote: null,
+        category: "Nature Program",
+    },
 ];
 
 // Calendar entries that are not activities: opening hours and closures
 const NOT_AN_ACTIVITY_CATEGORY = /\bhours\b|\bclosed\b|closure/i;
 // "Closing of Mildred Howard: ..." is an exhibition's last day, not a program
-const NOT_AN_ACTIVITY_TITLE = /^(open|closed)\b|\bclosed (for|on|early)\b|closure|admission hours|^closing of\b/i;
+const NOT_AN_ACTIVITY_TITLE = /^(open|closed)\b|\bclosed (for|on|early)\b|\bclosed$|closure|admission hours|^closing of\b/i;
 // Not for young children
 const GROWN_UP_CATEGORY = /adults?\b|\b(18|21)\s*\+|\bnight\b|teens?\b|members? only/i;
 const GROWN_UP_TITLE = /\b(18|21)\s*\+|adults? only|\bsip\b|happy hour|\bteens?\b|^members?\b/i;
@@ -188,10 +210,10 @@ function buildActivity(site, event, { nowSec }) {
     const audience = classifyEvent(categories, title, site, description);
     if (!audience.include) return null;
 
-    const startTime = utcToSec(event.utc_start_date);
+    const startTime = site.localTimes ? pacificToSec(event.start_date) : utcToSec(event.utc_start_date);
     if (!Number.isFinite(startTime)) return null;
     // The stated show length wins over a longer calendar slot
-    const listedEnd = utcToSec(event.utc_end_date);
+    const listedEnd = site.localTimes ? pacificToSec(event.end_date) : utcToSec(event.utc_end_date);
     const showMinutes = event.all_day ? null : showLengthMinutes(description);
     const end = showMinutes && (!Number.isFinite(listedEnd) || startTime + showMinutes * 60 < listedEnd)
         ? startTime + showMinutes * 60

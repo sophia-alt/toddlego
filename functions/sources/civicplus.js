@@ -146,6 +146,35 @@ const CIVICPLUS_CITIES = [
         // The government calendar also lists Santa Clara County Library events (BiblioCommons)
         categories: { 44: "Centennial Recreation Center Calendar", 46: "Parks & Recreation Calendar" },
     },
+    {
+        id: "richmond",
+        town: "Richmond",
+        name: "City of Richmond",
+        baseUrl: "https://www.ci.richmond.ca.us",
+        // The Richmond Public Library's storytimes are on the city calendar
+        categories: { 17: "Library", 34: "Community Events", 58: "Recreation" },
+    },
+    {
+        id: "sanbruno",
+        town: "San Bruno",
+        name: "City of San Bruno",
+        baseUrl: "https://www.sanbruno.ca.gov",
+        categories: { 14: "Main Calendar", 24: "Library Events & Programs" },
+    },
+    {
+        id: "sananselmo",
+        town: "San Anselmo",
+        name: "Town of San Anselmo",
+        baseUrl: "https://www.townofsananselmo.org",
+        categories: { 22: "Library Calendar" },
+    },
+    {
+        id: "sthelena",
+        town: "St. Helena",
+        name: "City of St. Helena",
+        baseUrl: "https://www.cityofsthelena.gov",
+        categories: { 14: "Main Calendar", 26: "Library Events", 27: "Parks & Recreation Events" },
+    },
 ].map((c) => ({ crawlDelaySec: 10, layout: "classic", familyCategories: [], eventPages: [], ...c }));
 
 /** Days of events read per sync (the sync stores the next 60 days). */
