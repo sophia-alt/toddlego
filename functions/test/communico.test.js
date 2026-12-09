@@ -99,6 +99,18 @@ test("shared audience rules: all-ages tagging and grown-up audiences", () => {
     assert.strictEqual(classifyEvent(["Families", "Adults"], [], "Family Dance Party").ageRange, "All");
 });
 
+test("shared audience rules: family events for everyone need a sign that children take part", () => {
+    const everyone = ["Adults", "Teens", "School Age", "Preschool", "Baby/Toddler", "Family Friendly"];
+    assert.strictEqual(classifyEvent(everyone, ["Special Event"], "Friends of the Library Book Sale").include, false);
+    assert.strictEqual(classifyEvent(["Adults", "Teens", "Family Friendly"], ["Classes & Learning"], "Waste Sorting Workshop").include, false);
+    assert.strictEqual(classifyEvent(["Adults", "Teens", "School Age", "Family Friendly"], ["Games & Gaming"], "Chess Club").include, false);
+    assert.strictEqual(classifyEvent(everyone, ["Arts & Crafts"], "Saturday Crafternoons: Christmas Wreaths").ageRange, "All", "category");
+    assert.strictEqual(classifyEvent(["Adults", "Family Friendly"], [], "Movie Night for Kids").ageRange, "All", "title");
+    // Family events with no teen or adult label are kept as before
+    assert.strictEqual(classifyEvent(["Children", "Families"], ["STEAM"], "Astra Astronomy - Explore the Stars!").ageRange, "All");
+    assert.strictEqual(classifyEvent(["Children", "Family"], ["Entertainment"], "Marionettes Present: The North Pole Review!").ageRange, "All");
+});
+
 test("fetchAllEvents asks for 60 days from today (Pacific) in one request", async () => {
     const urls = [];
     const fetchImpl = async (url, opts) => {
