@@ -56,6 +56,33 @@ const COMMUNICO_LIBRARIES = [
         ],
         places: [],
     },
+    {
+        tenant: "solanolibrary",
+        websiteHosts: ["solanolibrary.com"],
+        branches: [
+            { locationIds: ["3492"], match: /civic center/i, name: "Fairfield Civic Center Library", address: "1150 Kentucky St, Fairfield, CA 94533", lat: 38.252126, lng: -122.048143 },
+            { locationIds: ["3493"], match: /cordelia/i, name: "Fairfield Cordelia Library", address: "5050 Business Center Dr, Fairfield, CA 94534", lat: 38.21777, lng: -122.14232 },
+            { locationIds: ["3497"], match: /cultural center/i, name: "Vacaville Cultural Center Library", address: "1020 Ulatis Dr, Vacaville, CA 95687", lat: 38.35558, lng: -121.962477 },
+            { locationIds: ["3498"], match: /town square/i, name: "Vacaville Town Square Library", address: "1 Town Square Pl, Vacaville, CA 95688", lat: 38.35745, lng: -121.987289 },
+            { locationIds: ["3499"], match: /kennedy/i, name: "Vallejo John F. Kennedy Library", address: "505 Santa Clara St, Vallejo, CA 94590", lat: 38.101691, lng: -122.260835 },
+            { locationIds: ["3500"], match: /springstowne/i, name: "Vallejo Springstowne Library", address: "1003 Oakwood Ave, Vallejo, CA 94591", lat: 38.104128, lng: -122.217958 },
+            { locationIds: ["3496"], match: /suisun/i, name: "Suisun City Library", address: "601 Pintail Dr, Suisun City, CA 94585", lat: 38.248883, lng: -122.00998 },
+            { locationIds: ["3489"], match: /dixon library/i, name: "Dixon Library", address: "230 N 1st St, Dixon, CA 95620", lat: 38.446885, lng: -121.822396 },
+            { locationIds: ["3495"], match: /rio vista/i, name: "Rio Vista Library", address: "44 S 2nd St, Rio Vista, CA 94571", lat: 38.15629, lng: -121.692052 },
+        ],
+        places: [],
+    },
+    {
+        tenant: "napalibrary",
+        websiteHosts: ["napalibrary.gov"],
+        branches: [
+            { locationIds: ["3338"], match: /napa library/i, name: "Napa Main Library", address: "580 Coombs St, Napa, CA 94559", lat: 38.295231, lng: -122.284224 },
+            { locationIds: ["3346"], match: /american canyon/i, name: "American Canyon Library", address: "300 Crawford Way, American Canyon, CA 94503", lat: 38.168399, lng: -122.255869 },
+            { locationIds: ["3348"], match: /yountville/i, name: "Yountville Library", address: "6516 Washington St, Yountville, CA 94599", lat: 38.40183, lng: -122.360878 },
+            { locationIds: ["3347"], match: /calistoga/i, name: "Calistoga Library", address: "1108 Myrtle St, Calistoga, CA 94515", lat: 38.575956, lng: -122.579699 },
+        ],
+        places: [],
+    },
 ];
 
 /** Days of events requested per sync (the sync stores the next 60 days). */

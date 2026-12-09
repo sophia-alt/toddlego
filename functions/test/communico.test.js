@@ -155,3 +155,19 @@ test("every configured library has branches with IDs and valid coordinates", () 
         }
     }
 });
+
+test("Solano and Napa county branches are matched by their Communico location", () => {
+    const venueOf = (tenant, locationId, location) => {
+        const library = communico.COMMUNICO_LIBRARIES.find((l) => l.tenant === tenant);
+        const event = { ...EVENTS.find((e) => e.id === "301"), location_id: locationId, location };
+        return communico.buildActivity(library, event, { nowSec: NOW })?.venue;
+    };
+    assert.strictEqual(venueOf("solanolibrary", "3499", "Vallejo John F. Kennedy Library").address, "505 Santa Clara St, Vallejo, CA 94590");
+    assert.strictEqual(venueOf("solanolibrary", "3492", "Fairfield Civic Center Library").name, "Fairfield Civic Center Library");
+    assert.strictEqual(venueOf("solanolibrary", "3497", "Vacaville Cultural Center Library").name, "Vacaville Cultural Center Library");
+    assert.strictEqual(venueOf("napalibrary", "3338", "Napa Library").name, "Napa Main Library");
+    assert.strictEqual(venueOf("napalibrary", "3346", "American Canyon Library").name, "American Canyon Library");
+    // A place that is not a listed branch is skipped, not shown at a branch's address
+    assert.strictEqual(venueOf("solanolibrary", "3489", "Dixon Senior/Multi-Use Center"), undefined);
+    assert.strictEqual(venueOf("napalibrary", "3401", "Virtual Library"), undefined);
+});
