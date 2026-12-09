@@ -5,6 +5,7 @@ const { linkSeries, seriesOccurrence } = require("../utils/series");
 const { writeQueue } = require("../utils/writeQueue");
 const tec = require("../sources/tec");
 const { tracked } = require("../utils/sourceHealth");
+const { verifiedFields, markCancelled, removeUnlisted, storedActivities } = require("../utils/sourceSync");
 
 const TIMEOUT_SECONDS = 900;
 
@@ -16,7 +17,7 @@ const SUPERSEDED_SOURCES = ["city_calendar", "web_scrape"];
 
 /**
  * Syncs one TEC site: upserts its young-children events (with venue and weekly series),
- * removes events it has cancelled or no longer lists, and removes Gemini-scraped
+ * marks events it has cancelled, removes events it no longer lists, and removes Gemini-scraped
  * activities it supersedes.
  * @param {Object} site - Entry from tec.TEC_SITES.
  * @param {{dryRun?: boolean, fetchImpl?: Function}} options - dryRun fetches and maps the
@@ -68,6 +69,7 @@ async function syncSite(site, { dryRun = false, fetchImpl } = {}) {
         queue.set(db.collection("activities").doc(b.activityId), {
             ...b.activity,
             ...venueLocationFields(venue, b.activity.venue),
+            ...verifiedFields(nowSec),
             seriesId: series ? series.seriesId : null,
             type: series ? "recurring" : "one_time",
             timing: {
@@ -80,24 +82,14 @@ async function syncSite(site, { dryRun = false, fetchImpl } = {}) {
         }, { merge: true });
     });
 
-    cancelledIds.forEach((id) => queue.delete(db.collection("activities").doc(id)));
+    const previous = await storedActivities("tec", site.id);
+    const markedCancelled = markCancelled(queue, previous, cancelledIds, nowSec);
 
     // Upcoming events from an earlier run that the site no longer lists (or that this
     // version's rules now leave out) were removed. Only judged on a complete read.
-    let removed = 0;
-    if (complete) {
-        const listed = new Set(built.map((b) => b.activityId));
-        const previous = await db.collection("activities")
-            .where("source", "==", "tec")
-            .where("tenant", "==", site.id)
-            .get();
-        for (const doc of previous.docs) {
-            if (!listed.has(doc.id) && doc.data().startTime > nowSec) {
-                queue.delete(doc.ref);
-                removed++;
-            }
-        }
-    }
+    const removed = complete
+        ? removeUnlisted(queue, previous, built.map((b) => b.activityId), cancelledIds, nowSec)
+        : 0;
 
     // Gemini-scraped activities from this site that the API now covers
     let superseded = 0;
@@ -113,7 +105,7 @@ async function syncSite(site, { dryRun = false, fetchImpl } = {}) {
 
     await queue.commit();
     return {
-        summary: { ...summary, upserted: built.length, series: seriesIds.size, removed, superseded },
+        summary: { ...summary, upserted: built.length, series: seriesIds.size, markedCancelled, removed, superseded },
     };
 }
 

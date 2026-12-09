@@ -636,11 +636,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (origin != null && (d == null || d > radius.miles)) continue;
       items.add((activity: a, distance: d));
     }
-    // Ended ones last; then nearest first, or soonest first without a location
-    final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+    // Ended and cancelled ones last; then nearest first, or soonest first
+    // without a location
     items.sort((x, y) {
-      final xEnded = x.activity.endTime <= nowSec;
-      final yEnded = y.activity.endTime <= nowSec;
+      final xEnded = isOverOrCancelled(x.activity, now);
+      final yEnded = isOverOrCancelled(y.activity, now);
       if (xEnded != yEnded) return xEnded ? 1 : -1;
       return origin != null
           ? x.distance!.compareTo(y.distance!)

@@ -145,8 +145,8 @@ const activityId = (tenant, eventId) => `libcal_${tenant}_${eventId}`;
  * adds venueId, coordinates, seriesId and type, like the other jobs).
  * @returns {null|{activityId: string, activity: Object|null, venue?: Object, cancelled?: boolean}}
  *   null when the event is not for young children, has no valid time, or is at an unknown
- *   off-site location; { cancelled: true } when the library marked it cancelled, so a saved
- *   copy can be removed.
+ *   off-site location; { cancelled: true } when the library marked it cancelled, so a stored
+ *   copy can be marked cancelled.
  */
 function buildActivity(library, event, { nowSec }) {
     const title = decodeEntities(event.title).trim();

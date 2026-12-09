@@ -268,7 +268,10 @@ void main() {
     });
 
     test('search lists nearest cities first when the location is known', () {
-      final nearSanMateo = searchCities('', from: (lat: 37.5630, lng: -122.3255));
+      final nearSanMateo = searchCities(
+        '',
+        from: (lat: 37.5630, lng: -122.3255),
+      );
       expect(nearSanMateo.first.name, 'San Mateo');
       final sans = searchCities('san', from: (lat: 37.3382, lng: -121.8863));
       expect(sans.first.name, 'San Jose');
@@ -342,21 +345,28 @@ void main() {
       ));
       final inAnHour = activity(start: DateTime(2026, 10, 13, 10, 0));
       expect(timeStatus(inAnHour, now)!.label, 'Upcoming · in 1 hr');
-      expect(timeStatus(activity(), now), isNull, reason: '10:30 is 90 min out');
+      expect(
+        timeStatus(activity(), now),
+        isNull,
+        reason: '10:30 is 90 min out',
+      );
     });
 
-    test('ongoing shows time left, or when it started if the end is a guess', () {
-      final running = activity(start: DateTime(2026, 10, 13, 8, 45));
-      expect(timeStatus(running, now), (
-        state: TimeState.ongoing,
-        label: 'Ongoing · 15 min left',
-      ));
-      final guessed = activity(
-        start: DateTime(2026, 10, 13, 8, 45),
-        estimated: true,
-      );
-      expect(timeStatus(guessed, now)!.label, 'Ongoing · started 15 min ago');
-    });
+    test(
+      'ongoing shows time left, or when it started if the end is a guess',
+      () {
+        final running = activity(start: DateTime(2026, 10, 13, 8, 45));
+        expect(timeStatus(running, now), (
+          state: TimeState.ongoing,
+          label: 'Ongoing · 15 min left',
+        ));
+        final guessed = activity(
+          start: DateTime(2026, 10, 13, 8, 45),
+          estimated: true,
+        );
+        expect(timeStatus(guessed, now)!.label, 'Ongoing · started 15 min ago');
+      },
+    );
 
     test('ended stays listed for a while, hedged when the end was a guess', () {
       final justOver = activity(start: DateTime(2026, 10, 13, 8, 15));

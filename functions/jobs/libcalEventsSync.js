@@ -7,7 +7,7 @@ const TIMEOUT_SECONDS = 900;
 
 /**
  * Syncs one LibCal library: upserts its young-children events (with venue and weekly
- * series), removes events it has cancelled or no longer lists, and removes Gemini-scraped
+ * series), marks events it has cancelled, removes events it no longer lists, and removes Gemini-scraped
  * activities it supersedes.
  * @param {Object} library - Entry from libcal.LIBCAL_LIBRARIES.
  * @param {{dryRun?: boolean, fetchImpl?: Function}} options - dryRun fetches and maps the

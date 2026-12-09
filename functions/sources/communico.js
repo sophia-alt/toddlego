@@ -102,7 +102,7 @@ const activityId = (tenant, eventId) => `communico_${tenant}_${eventId}`;
  * @returns {null|{activityId: string, activity: Object|null, venue?: Object, cancelled?: boolean}}
  *   null when the event is not for young children, private, has no valid time, or is at an
  *   unknown off-site place; { cancelled: true } when the library cancelled or moved it, so a
- *   saved copy can be removed.
+ *   stored copy can be marked cancelled.
  */
 function buildActivity(library, event, { nowSec }) {
     const title = decodeEntities(event.title).trim();

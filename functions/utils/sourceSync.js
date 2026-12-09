@@ -1,6 +1,6 @@
 // Writes one tenant's mapped activities from a structured source (LibCal, Communico,
-// CivicPlus) to Firestore: venues, weekly series, upserts, and removal of
-// cancelled, unlisted and superseded activities.
+// CivicPlus) to Firestore: venues, weekly series, upserts, marking cancelled activities,
+// and removal of unlisted and superseded ones.
 
 const { db } = require("./helpers");
 const { resolveVenue, venueLocationFields } = require("./venues");
@@ -12,6 +12,65 @@ const HORIZON_SEC = 60 * 24 * 60 * 60;
 
 /** Activities other jobs scraped with Gemini; replaced by structured sources they overlap. */
 const SUPERSEDED_SOURCES = ["city_calendar", "web_scrape"];
+
+/**
+ * Fields for an activity the source listed on this run: when it was last confirmed, and
+ * that it is on (it may have been marked cancelled by an earlier run and reinstated).
+ */
+function verifiedFields(nowSec) {
+    return { lastVerifiedAt: nowSec, cancelled: false, cancelledAt: null };
+}
+
+/**
+ * Marks stored activities the source now reports as cancelled, so the app can say so
+ * instead of the activity silently disappearing. They stay until they expire after their
+ * end time. Cancelled events that were never stored are ignored.
+ * @param {Array} previousDocs - The tenant's stored activity docs.
+ * @returns {number} How many were marked.
+ */
+function markCancelled(queue, previousDocs, cancelledIds, nowSec) {
+    const stored = new Map(previousDocs.map((doc) => [doc.id, doc]));
+    let marked = 0;
+    for (const id of cancelledIds) {
+        const doc = stored.get(id);
+        if (!doc) continue;
+        const data = doc.data();
+        queue.set(doc.ref, {
+            cancelled: true,
+            // Keep the day it was first seen cancelled
+            cancelledAt: data.cancelled && data.cancelledAt ? data.cancelledAt : nowSec,
+            lastVerifiedAt: nowSec,
+        }, { merge: true });
+        marked++;
+    }
+    return marked;
+}
+
+/**
+ * Removes upcoming activities from an earlier run that the source no longer lists (or that
+ * this version's rules now leave out). Cancelled ones are kept: the source still lists them.
+ * @returns {number} How many were removed.
+ */
+function removeUnlisted(queue, previousDocs, listedIds, cancelledIds, nowSec) {
+    const keep = new Set([...listedIds, ...cancelledIds]);
+    let removed = 0;
+    for (const doc of previousDocs) {
+        if (!keep.has(doc.id) && doc.data().startTime > nowSec) {
+            queue.delete(doc.ref);
+            removed++;
+        }
+    }
+    return removed;
+}
+
+/** The tenant's stored activities. */
+async function storedActivities(source, tenant) {
+    const snap = await db.collection("activities")
+        .where("source", "==", source)
+        .where("tenant", "==", tenant)
+        .get();
+    return snap.docs;
+}
 
 /**
  * Sorts a source's mapped events into activities to store, cancelled IDs, and skipped.
@@ -82,6 +141,7 @@ async function storeActivities({ source, tenant, built, cancelledIds, complete, 
         queue.set(db.collection("activities").doc(o.activityId), {
             ...o.activity,
             ...venueLocationFields(o.resolved, o.activity.venue),
+            ...verifiedFields(nowSec),
             seriesId: series ? series.seriesId : null,
             type: series ? "recurring" : "one_time",
             timing: {
@@ -94,24 +154,14 @@ async function storeActivities({ source, tenant, built, cancelledIds, complete, 
         }, { merge: true });
     });
 
-    cancelledIds.forEach((id) => queue.delete(db.collection("activities").doc(id)));
+    const previous = await storedActivities(source, tenant);
+    const markedCancelled = markCancelled(queue, previous, cancelledIds, nowSec);
 
-    // Upcoming events from an earlier run that the source no longer lists (or that this
-    // version's rules now leave out) were removed. Only judged on a complete read.
-    let removed = 0;
-    if (complete) {
-        const listed = new Set(occurrences.map((o) => o.activityId));
-        const previous = await db.collection("activities")
-            .where("source", "==", source)
-            .where("tenant", "==", tenant)
-            .get();
-        for (const doc of previous.docs) {
-            if (!listed.has(doc.id) && doc.data().startTime > nowSec) {
-                queue.delete(doc.ref);
-                removed++;
-            }
-        }
-    }
+    // Unlisted events are only judged on a complete read, so a capped read never deletes
+    // real events
+    const removed = complete
+        ? removeUnlisted(queue, previous, occurrences.map((o) => o.activityId), cancelledIds, nowSec)
+        : 0;
 
     // Gemini-scraped activities that this source now covers
     let superseded = 0;
@@ -130,10 +180,19 @@ async function storeActivities({ source, tenant, built, cancelledIds, complete, 
         upserted: occurrences.length,
         venues: new Set(occurrences.map((o) => o.resolved.venueId)).size,
         series: seriesIds.size,
+        markedCancelled,
         removed,
         superseded,
         unresolvedVenues: skipped,
     };
 }
 
-module.exports = { HORIZON_SEC, partition, storeActivities };
+module.exports = {
+    HORIZON_SEC,
+    partition,
+    storeActivities,
+    verifiedFields,
+    markCancelled,
+    removeUnlisted,
+    storedActivities,
+};

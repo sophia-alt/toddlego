@@ -175,7 +175,7 @@ const activityId = (siteId, eventId) => `tec_${siteId}_${eventId}`;
  * venueId, coordinates, seriesId and type, like the other jobs).
  * @returns {null|{activityId: string, activity: Object, cancelled?: boolean}}
  *   null when the event is not for young children, hidden, or has no valid time;
- *   { cancelled: true } when the site marked it cancelled, so a saved copy can be removed.
+ *   { cancelled: true } when the site marked it cancelled, so a stored copy can be marked cancelled.
  */
 function buildActivity(site, event, { nowSec }) {
     const title = decodeEntities(event.title).trim();

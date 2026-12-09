@@ -7,7 +7,7 @@ import 'components.dart';
 import 'favorite_button.dart';
 
 /// Home list card: time tag, art, title, venue, when, length / drive time / age /
-/// indoor, trip and booking badges. Ended activities are dimmed.
+/// indoor, trip and booking badges. Ended and cancelled activities are dimmed.
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final double? distanceMiles;
@@ -27,7 +27,8 @@ class ActivityCard extends StatelessWidget {
     final a = activity;
     final duration = formatDuration(a);
     final status = timeStatus(a, now);
-    final ended = status?.state == TimeState.ended;
+    final cancelled = a.cancelled;
+    final ended = status?.state == TimeState.ended || cancelled;
     final trip = tripStatus(
       a,
       now,
@@ -127,7 +128,8 @@ class ActivityCard extends StatelessWidget {
                           children: [
                             if (trip != null && !ended)
                               TripStatusBadge(status: trip),
-                            BookingBadge(requiresBooking: a.requiresBooking),
+                            if (!cancelled)
+                              BookingBadge(requiresBooking: a.requiresBooking),
                           ],
                         ),
                       ],

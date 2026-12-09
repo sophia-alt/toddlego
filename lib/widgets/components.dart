@@ -86,7 +86,7 @@ class BookingBadge extends StatelessWidget {
 }
 
 /// Solid tag above an activity's title: blue "Upcoming · in 25 min", green
-/// "Ongoing · 15 min left" (with a dot), grey "Ended". Solid so it reads apart
+/// "Ongoing · 15 min left" (with a dot), grey "Ended", red "Cancelled". Solid so it reads apart
 /// from the outlined booking and trip badges.
 class TimeStatusTag extends StatelessWidget {
   final TimeStatus status;
@@ -99,6 +99,7 @@ class TimeStatusTag extends StatelessWidget {
       TimeState.upcoming => (AppColors.primary, Colors.white),
       TimeState.ongoing => (AppColors.ongoing, Colors.white),
       TimeState.ended => (AppColors.surfaceMuted, AppColors.textSecondary),
+      TimeState.cancelled => (AppColors.warnText, Colors.white),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
