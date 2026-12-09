@@ -1,6 +1,6 @@
 # Event pipeline: where activities come from
 
-Every activity in the app comes from a calendar platform's own structured feed (RSS, iCalendar or JSON). There is no LLM and no page scraping. Each platform has one adapter in `functions/sources/`, and one adapter covers every library, city or museum that uses that platform.
+Every activity in the app comes from a calendar platform's own structured feed (RSS or JSON) or, for city calendars, from the platform's public calendar pages, read with fixed rules. There is no LLM. Every source's robots.txt and crawl delay are followed, and sites that answer with HTTP 403 are left out. Each platform has one adapter in `functions/sources/`, and one adapter covers every library, city or museum that uses that platform.
 
 ## 1. Sources
 
@@ -10,7 +10,7 @@ Every activity in the app comes from a calendar platform's own structured feed (
 | `tecEventsSync` | The Events Calendar (JSON) | 09:30 | Children's Fairyland, Oakland Museum of California, CuriOdyssey |
 | `libcalEventsSync` | Springshare LibCal (JSON) | 10:00 | 6 libraries: Mountain View, Burlingame, Mill Valley, San Leandro, San Mateo, Larkspur |
 | `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley and Belvedere Tiburon libraries |
-| `civicplusEventsSync` | CivicPlus (iCalendar) | 11:00 | 12 city and park district calendars |
+| `civicplusEventsSync` | CivicPlus (calendar pages) | 11:00 | 12 city and park district calendars |
 | `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
 
 Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, stamps each event it found with `lastVerifiedAt`, marks stored events the source has cancelled (`cancelled: true`, shown as cancelled in the app until they end), and removes events the source no longer lists. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.

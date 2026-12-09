@@ -5,7 +5,8 @@ const { GOOGLE_MAPS_API_KEY } = require("../utils/secrets");
 const civicplus = require("../sources/civicplus");
 const { tracked } = require("../utils/sourceHealth");
 
-const TIMEOUT_SECONDS = 540;
+// Sites ask for 10 seconds between requests, and a city takes three to ten requests
+const TIMEOUT_SECONDS = 1200;
 
 /**
  * New venues geocoded per run. Venues are found by name after their first geocode, so a run
@@ -46,9 +47,9 @@ async function syncCity(city, { dryRun = false, fetchImpl, apiKey, budget } = {}
 
 /**
  * CivicPlus Events Sync (Daily)
- * Reads city and park district calendars' iCalendar feeds: no LLM. New venues are geocoded
- * once. Daily so cancellations and schedule changes show up quickly; one request per
- * calendar category.
+ * Reads city and park district calendar pages: no LLM. New venues are geocoded once. Daily
+ * so cancellations and schedule changes show up quickly; a few requests per city, with the
+ * crawl delay the sites ask for between them.
  */
 exports.civicplusEventsSync = onSchedule(
     {
