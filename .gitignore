@@ -55,3 +55,6 @@ scripts/service-account-key.json
 
 # Flutter web build, published under /app on Firebase Hosting (scripts/deploy_web.sh)
 /site/app/
+
+# Node packages (Cloud Functions install theirs in functions/node_modules)
+node_modules/

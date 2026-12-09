@@ -25,11 +25,14 @@ A comprehensive Flutter application (Android and web) that helps parents find ac
 
 ## 🎯 Project Overview
 
-**Toddlego** is a cross-platform mobile application built with Flutter that aggregates and displays toddler-friendly events from multiple sources. The app provides:
+**ToddleGo** is a Flutter app (Android and web) that shows toddler-friendly events near you, gathered from public libraries, city and park district calendars, and museums. The app provides:
 
-- **Real-time event discovery** from libraries, community centers, and online sources
-- **Location-based filtering** with customizable radius (5, 10, 25 miles)
-- **Distance-based sorting** to show nearest events first
+- **Nearby activities** for today, tomorrow, this week or next week, within 5, 10 or 20 miles of your location or a city you pick
+- **Filters** for age (0-2, 2-4) and indoor only
+- **Practical detail on every activity**: how long it lasts, the drive time, whether you'd arrive late, walk-in or registration
+- **A weekly schedule** of programs that repeat every week
+- **Saved activities** and an "Add to Google Calendar" button
+- **Trustworthy listings**: cancelled sessions are shown as cancelled, and each activity says when it was last checked against the organizer's calendar
 - **Automated data collection** via daily cloud functions that read each calendar platform's structured feed
 - **Source monitoring** that emails the team when a source breaks
 
@@ -51,15 +54,15 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                     Flutter Mobile App                       │
-│  (iOS, Android, Web, macOS, Linux, Windows)                  │
+│  (Android, Web)                                              │
 │                                                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │  UI Layer    │  │  State Mgmt  │  │  Models      │     │
-│  │  (main.dart) │  │  (Stateful)  │  │ (activity.dart)│   │
+│  │  Screens     │  │  Filters     │  │  Models      │     │
+│  │  & widgets   │  │  & queries   │  │              │     │
 │  └──────────────┘  └──────────────┘  └──────────────┘     │
 └───────────────────────┬──────────────────────────────────────┘
                         │
-                        │ Real-time Stream
+                        │ Geohash queries near the user
                         ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                    Firebase Backend                          │
@@ -119,9 +122,13 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 ```
 apps/toddlego/
 ├── lib/                          # Flutter application source code
-│   ├── main.dart                # Main app entry point, UI components
-│   ├── models/
-│   │   └── activity.dart        # Activity data model
+│   ├── main.dart                # App entry point
+│   ├── screens/                 # Home, activity detail, saved, settings, feedback
+│   ├── widgets/                 # Activity card, city picker, shared components
+│   ├── models/                  # Activity and weekly series
+│   ├── filters.dart             # Filters, time and trip status, display formatting
+│   ├── nearby_queries.dart      # Geohash queries for activities and series near a point
+│   ├── favorites.dart           # Saved activities, kept on the device
 │   └── firebase_options.dart    # Firebase configuration (generated)
 │
 ├── functions/                    # Firebase Cloud Functions
@@ -147,7 +154,6 @@ apps/toddlego/
 ├── windows/                      # Windows platform-specific code
 │
 ├── test/                         # Unit and widget tests
-│   └── widget_test.dart
 │
 ├── pubspec.yaml                  # Flutter dependencies
 ├── firebase.json                 # Firebase configuration
@@ -159,26 +165,15 @@ apps/toddlego/
 
 #### Frontend (`lib/`)
 
-**`lib/main.dart`** (551 lines)
-- **Entry Point**: `main()` - Initializes Flutter and Firebase
-- **App Widget**: `ToddlerActivityApp` - Root MaterialApp configuration
-- **Main Screen**: `ActivityListScreen` - Primary UI with location filtering
-  - Location permission handling
-  - Distance calculation and caching
-  - Activity filtering and sorting
-  - Radius selector UI
-- **UI Components**: `ActivityCard` - Displays individual activity information
-  - Badge rendering (FREE, etc.)
-  - Info chips (date, time, age range)
-  - Distance display
-  - Navigation placeholder
-
-**`lib/models/activity.dart`** (120 lines)
-- **Data Model**: `Activity` class
-  - Properties: id, title, venue, description, timing, location, etc.
-  - Factory constructor: `Activity.fromFirestore()` - Parses Firestore documents
-  - Supports both flat and nested data structures (backward compatibility)
-  - Validation and error handling
+- **`main.dart`**: initializes Firebase, loads saved activities, and starts the app. On wide screens the phone layout is centered.
+- **`screens/home_screen.dart`**: the "Near you" list. Finds the device location (or uses a picked city), loads activities for the next 14 days around it, and applies the filters.
+- **`screens/activity_detail_screen.dart`**: one activity, with its address, drive advice, map link, calendar button and source link.
+- **`screens/saved_screen.dart`**: activities saved with the heart.
+- **`weekly_schedule_screen.dart`**: programs that repeat every week, by weekday.
+- **`screens/settings_screen.dart`**, **`screens/feedback_screen.dart`**: default filters and city; in-app feedback with debugging context.
+- **`filters.dart`**: filter rules and everything shown about time: "Upcoming · in 25 min", "Ongoing", "Ended", "Cancelled", and whether leaving now is worth the drive.
+- **`nearby_queries.dart`**, **`geohash.dart`**: geohash range queries so only nearby documents are read.
+- **`models/activity.dart`**: the `Activity` model and `Activity.fromFirestore()`.
 
 #### Backend (`functions/`)
 
@@ -205,38 +200,23 @@ See [PIPELINE_SETUP.md](PIPELINE_SETUP.md) for the full source list, schedules, 
 
 ## 🎨 Design Decisions
 
-### 1. **Real-Time Data Streaming**
+### 1. **One-Time Queries Near the User**
 
-**Decision**: Use Firestore `snapshots()` for real-time updates
-
-**Rationale**:
-- Users see new events immediately without refreshing
-- Automatic UI updates when data changes
-- Efficient - only sends changes, not full datasets
-
-**Implementation**:
-```dart
-Stream<QuerySnapshot> _activitiesTodayAndFuture() {
-  final todayStartSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  return FirebaseFirestore.instance
-      .collection('activities')
-      .where('startTime', isGreaterThanOrEqualTo: todayStartSec)
-      .orderBy('startTime', descending: false)
-      .snapshots();
-}
-```
-
-### 2. **Client-Side Distance Filtering**
-
-**Decision**: Calculate distances in Flutter app rather than Firestore queries
+**Decision**: Load activities with one-time geohash range queries around the user, not a live subscription to all future activities
 
 **Rationale**:
-- Firestore geohash queries require specific field structure
-- Client-side filtering is more flexible
-- Caching distances avoids recalculation
-- User's location changes frequently
+- Firestore bills per document read; reading only what is nearby keeps the cost per app open small as coverage grows
+- Listings change daily, not by the second; pull-to-refresh is enough
 
-**Trade-off**: All future events are downloaded, then filtered. Acceptable for current scale (~1000 events).
+**Implementation**: `fetchNearbyActivities()` in `lib/nearby_queries.dart` runs one query per geohash range covering the search circle, for the next 14 days. It needs the composite index (geohash, endTime, startTime) in `firestore.indexes.json`. The exact distance filter is applied on the device.
+
+### 2. **Settings and Saved Activities on the Device**
+
+**Decision**: Keep filters, the picked city and saved activities in `SharedPreferences`; no accounts
+
+**Rationale**:
+- Nothing to sign up for, and no personal data on the server
+- Saved activities are stored as IDs and loaded from Firestore when the Saved screen opens; ones that no longer exist are dropped
 
 ### 3. **Dual Schema Support**
 
@@ -307,26 +287,21 @@ Stream<QuerySnapshot> _activitiesTodayAndFuture() {
 
 **Firestore Collection**: `activities`
 
-```dart
-class Activity {
-  final String id;              // Document ID (generated hash)
-  final String title;           // Event title (required)
-  final String venue;           // Venue name (required)
-  final String? description;    // Optional description
-  final int startTime;          // Unix timestamp (seconds)
-  final int endTime;            // Unix timestamp (seconds)
-  final String ageRange;        // "0-2", "2-4", "All", etc.
-  final bool isIndoor;          // Indoor vs outdoor
-  final String sourceUrl;       // Original source URL
-  final bool isFree;            // Free event flag
-  final bool requiresBooking;   // Registration required
-  final String? registrationUrl;// Registration link
-  final double latitude;        // Location latitude
-  final double longitude;       // Location longitude
-  final String? type;           // "one_time", "recurring", "static"
-  final bool? isAllDay;         // All-day event flag
-}
-```
+The full model is `lib/models/activity.dart`. The main fields:
+
+| Field | Meaning |
+|---|---|
+| `title`, `venue`, `description` | What and where |
+| `startTime`, `endTime` | Unix seconds; `durationEstimated` is true when the source listed no end time |
+| `latitude`, `longitude`, `geohash` | Location, and the key for nearby queries |
+| `venueId`, `locationDetails` | The `venues` doc (street address) and the room inside it |
+| `seriesId`, `recurrence` | The weekly series this session belongs to, and its RRULE |
+| `ageRange`, `age_range` | Display label and `[min, max]` in years |
+| `isIndoor`, `isFree`, `cost`, `requiresBooking`, `registrationUrl` | Practical details |
+| `sourceUrl`, `source`, `tenant` | The event's page and which adapter and organization it came from |
+| `lastVerifiedAt` | When a sync last found it listed (Unix seconds) |
+| `cancelled`, `cancelledAt` | Set when the source cancels a stored session |
+| `expireAt` | Firestore TTL: removed shortly after it ends |
 
 **Firestore Document Structure** (Dual Schema):
 
@@ -422,46 +397,38 @@ class Activity {
 
 ### Core Features
 
-1. **Real-Time Event Discovery**
-   - Automatic event updates via Firestore streams
-   - Multiple data sources (libraries, cities, park districts, museums)
-   - Scheduled data collection
+1. **Nearby activities**
+   - Uses the device location, or a Bay Area city picked from a searchable list
+   - Time frames: Today, Tomorrow, This Week, Next Week
+   - Distance: 5, 10 or 20 miles; nearest first
+   - Age (0-2, 2-4) and indoor-only filters; filters and city are remembered
 
-2. **Location-Based Filtering**
-   - GPS-based location detection
-   - Customizable search radius (5, 10, 25 miles)
-   - Distance-based sorting (nearest first)
-   - Works without location (shows all events)
+2. **Activity information**
+   - Title, venue, street address and room, date and time, length, age range
+   - Free or paid, walk-in or registration required
+   - Drive time, and a warning when you would arrive late or after it ends
+   - Links to Google Maps and the organizer's event page
 
-3. **Activity Information**
-   - Event title and description
-   - Venue name and location
-   - Date and time
-   - Age range
-   - Free/paid indication
-   - Registration requirements
-   - Distance from user
+3. **Weekly schedule**
+   - Programs that repeat every week, grouped by weekday
 
-4. **Smart Caching**
-   - Geocoding cache (6-month TTL)
-   - Distance calculation caching
+4. **Saving and planning**
+   - Save activities with the heart; the Saved screen lists them soonest first
+   - Add an activity to Google Calendar
 
-5. **Error Handling**
-   - Graceful degradation
-   - User-friendly error messages
-   - Retry mechanisms
-   - Detailed logging
+5. **Trust**
+   - A cancelled session is shown as cancelled until it would have ended
+   - Each activity says when it was last checked against the organizer's calendar
+
+6. **Feedback**
+   - In-app reports (bug, wrong info, idea) emailed to the team with debugging context
 
 ### UI Features
 
-- **Material Design 3** theme (orange color scheme)
-- **Responsive cards** with activity information
-- **Badges** for FREE events
-- **Info chips** for date, time, age range
-- **Distance highlighting** (< 2 miles in bold)
-- **Location error dialog** with retry option
-- **Empty state messages** with helpful text
-- **Loading indicators** during data fetch
+- **Material Design 3** theme from the Figma design
+- **Cards** with art picked by activity type, time status tag, and trip and booking badges
+- **Phone layout on every screen size**: fits 360dp phones; centered column on desktop browsers
+- **Empty and error states** with a hint or a retry
 
 ---
 
@@ -487,13 +454,14 @@ Required secrets (set via `firebase functions:secrets:set`):
 
 **Core**:
 - `flutter`: SDK
-- `firebase_core: ^4.3.0`
-- `cloud_firestore: ^6.1.1`
-- `geolocator: ^14.0.2`
+- `material_ui`
+- `firebase_core`, `cloud_firestore`
+- `geolocator`
+- `url_launcher`, `shared_preferences`, `package_info_plus`
 
 **Dev**:
 - `flutter_test`: SDK
-- `flutter_lints: ^6.0.0`
+- `flutter_lints`
 
 ### Node.js Dependencies (`functions/package.json`)
 
@@ -629,10 +597,11 @@ firebase functions:secrets:access
 
 ### Testing
 
-**Flutter Tests**:
-- Unit tests: `test/widget_test.dart`
-- Widget tests: Test individual components
-- Integration tests: Full app flow
+**Flutter Tests** (`flutter test`):
+- Unit tests for filters, time and trip status, geohash queries, the weekly schedule, favorites and the calendar link
+- Widget tests for the activity card, the detail screen and the Saved screen
+
+Both test suites, the analyzer and the formatter run on every pull request (`.github/workflows/ci.yml`).
 
 **Cloud Functions**:
 - Offline tests with recorded fixtures: `cd functions && npm test`
@@ -672,37 +641,27 @@ npx prettier --write index.js
 
 ### Optimizations Applied
 
-1. **Distance Calculation Caching**
-   - Calculate once per activity
-   - Store in map for reuse
-   - Avoid recalculation during sorting
+1. **Nearby reads only**
+   - Geohash range queries read the activities around the user for the next 14 days, not the whole collection
+   - A smaller distance or another filter is applied to what is already loaded, without another read
 
-2. **Firestore Query Optimization**
-   - Filter by `startTime >= today` on server
-   - Client-side filtering for distance only
-   - Index on `startTime` for efficient queries
-
-3. **Rate Limiting**
-   - Delays between API calls
-   - Batch processing
-   - Caching to minimize API usage
-
-4. **Venue Caching**
+2. **Venue caching**
    - Venues are stored once and reused by name
    - 6-month geocoding cache
 
+3. **Polite, cheap syncs**
+   - One structured feed request (or a few pages) per organization per day; crawl delays respected
+   - No LLM calls
+
 ### Scalability
 
-**Current Scale**:
-- ~100-200 events per day
-- ~700-1000 events total in database
-- 31 libraries, cities and sites across 5 calendar platforms
+**Current Scale** (December 2026):
+- About 2,300 upcoming activities
+- 31 libraries, cities and sites across 5 calendar platforms, all in the Bay Area
 
-**Future Scaling**:
-- Consider Firestore geohash queries for location filtering
-- Implement pagination for large result sets
-- Add composite indexes for complex queries
-- Consider CDN for static assets
+**Growing further**:
+- New organizations on a supported platform are a config entry; a new platform is one adapter
+- The city list in `lib/cities.dart` is fixed to the Bay Area and would need to become data
 
 ---
 
@@ -710,8 +669,9 @@ npx prettier --write index.js
 
 ### Data Privacy
 
-- **No Personal Data**: App doesn't collect user information
-- **Location Data**: Stays on device, not stored
+- **No Accounts**: Filters, the picked city and saved activities stay on the device
+- **Location Data**: Used on the device to find nearby activities; not stored
+- **Feedback**: A report the user chooses to send is stored and emailed to the team (see the privacy policy in `site/privacy.html`)
 - **Public Data Only**: All activities are publicly available events
 
 ### API Security
@@ -742,51 +702,23 @@ service cloud.firestore {
 
 ## 🐛 Known Issues & Limitations
 
-1. **Client-Side Filtering**: All future events downloaded, then filtered
-   - **Impact**: Minor for current scale
-   - **Solution**: Use Firestore geohash queries for large scale
-
-2. **No Pagination**: Shows all filtered events at once
-   - **Impact**: Performance with >100 events
-   - **Solution**: Implement pagination or virtual scrolling
-
-3. **Limited Date Parsing**: Some date formats may fail
-   - **Impact**: Some events with unusual date formats skipped
-   - **Solution**: Use date parsing library (e.g., `date-fns`)
-
-4. **Geocoding Failures**: Events dropped if geocoding fails
-   - **Impact**: Some events lost
-   - **Mitigation**: Fallback to city center coordinates (implemented)
-
-5. **No Offline Support**: Requires internet connection
-   - **Impact**: No functionality without network
-   - **Solution**: Implement Firestore offline persistence
+1. **Bay Area only**: sources and the city list cover the San Francisco Bay Area.
+2. **Some organizations are missing**: sites that disallow crawlers or answer 403 are left out (see [PIPELINE_SETUP.md](PIPELINE_SETUP.md)).
+3. **Estimated end times**: when a source lists no end time, a typical length is used and the app says so.
+4. **Rescheduled sessions**: some platforms report a moved session as cancelled, with the new time as a separate event.
+5. **No usage analytics or crash reporting** yet.
+6. **Android and web only**: the iOS project exists but is not released.
 
 ---
 
 ## 🔮 Future Enhancements
 
-### Planned Features
-
-1. **Activity Details Screen**: Navigate to full event details
-2. **Favorites/Bookmarks**: Save events for later
-3. **Notifications**: Alert for new nearby events
-4. **Calendar Integration**: Add events to device calendar
-5. **Map View**: Show events on interactive map
-6. **Filters**: Filter by age range, free/paid, indoor/outdoor
-7. **Search**: Search events by keyword
-8. **Offline Mode**: Cache events for offline viewing
-
-### Technical Improvements
-
-1. **Firestore Geohash Queries**: Server-side location filtering
-2. **Pagination**: Handle large result sets efficiently
-3. **Date Parsing Library**: Better date format support
-4. **Unit Tests**: Comprehensive test coverage
-5. **Integration Tests**: End-to-end testing
-6. **Performance Monitoring**: Firebase Performance Monitoring
-7. **Crash Reporting**: Firebase Crashlytics
-8. **Analytics**: Firebase Analytics integration
+1. **Analytics and crash reporting**
+2. **Reminders** for saved activities
+3. **Share** an activity as a link to the web app
+4. **More coverage**: more library systems on supported platforms, then beyond the Bay Area
+5. **Map view**
+6. **Offline viewing** of the last loaded list
 
 ---
 
@@ -843,6 +775,6 @@ service cloud.firestore {
 
 ---
 
-**Last Updated**: January 2025  
+**Last Updated**: December 2026  
 **Version**: 1.0.0  
 **Status**: Active Development
