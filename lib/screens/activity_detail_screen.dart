@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../analytics.dart';
 import '../calendar_link.dart';
 import '../feedback.dart';
 import '../filters.dart';
@@ -10,6 +11,29 @@ import '../theme.dart';
 import '../widgets/components.dart';
 import '../widgets/favorite_button.dart';
 import 'feedback_screen.dart';
+
+/// Opens an activity's detail screen. [from] is the list it was opened from
+/// ("home", "saved"), for usage events.
+void openActivity(
+  BuildContext context,
+  Activity activity, {
+  double? distanceMiles,
+  required String from,
+}) {
+  Analytics.event('activity_open', {
+    'from': from,
+    'source': activity.source ?? 'unknown',
+  });
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ActivityDetailScreen(
+        activity: activity,
+        distanceMiles: distanceMiles,
+      ),
+    ),
+  );
+}
 
 class ActivityDetailScreen extends StatelessWidget {
   final Activity activity;
@@ -21,7 +45,10 @@ class ActivityDetailScreen extends StatelessWidget {
     this.distanceMiles,
   });
 
-  Future<void> _open(BuildContext context, Uri uri) async {
+  /// Opens a link outside the app. [action] names it in usage events
+  /// ("open_map", "calendar_add", "open_source_page").
+  Future<void> _open(BuildContext context, Uri uri, String action) async {
+    Analytics.event(action, {'source': activity.source ?? 'unknown'});
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(
@@ -124,7 +151,7 @@ class ActivityDetailScreen extends StatelessWidget {
                 if (a.venueId != null)
                   _VenueAddress(
                     venueId: a.venueId!,
-                    onTap: () => _open(context, mapsUri),
+                    onTap: () => _open(context, mapsUri, 'open_map'),
                   ),
                 const SizedBox(height: 16),
                 Text(
@@ -199,7 +226,7 @@ class ActivityDetailScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    onPressed: () => _open(context, mapsUri),
+                    onPressed: () => _open(context, mapsUri, 'open_map'),
                     child: const Text(
                       'Open in Google Maps',
                       style: TextStyle(fontSize: 18),
@@ -211,14 +238,16 @@ class ActivityDetailScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   _SecondaryButton(
                     label: 'Add to Google Calendar',
-                    onPressed: () => _open(context, googleCalendarUri(a)),
+                    onPressed: () =>
+                        _open(context, googleCalendarUri(a), 'calendar_add'),
                   ),
                 ],
                 if (hasSource) ...[
                   const SizedBox(height: 14),
                   _SecondaryButton(
                     label: 'View official event page',
-                    onPressed: () => _open(context, sourceUri),
+                    onPressed: () =>
+                        _open(context, sourceUri, 'open_source_page'),
                   ),
                 ],
                 if (lastChecked != null) ...[

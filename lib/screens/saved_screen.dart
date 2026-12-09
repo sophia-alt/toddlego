@@ -110,14 +110,11 @@ class _SavedScreenState extends State<SavedScreen> {
                     activity: a,
                     distanceMiles: distance,
                     now: now,
-                    onTap: () => Navigator.push(
+                    onTap: () => openActivity(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => ActivityDetailScreen(
-                          activity: a,
-                          distanceMiles: distance,
-                        ),
-                      ),
+                      a,
+                      distanceMiles: distance,
+                      from: 'saved',
                     ),
                   );
                 },

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../analytics.dart';
 import '../favorites.dart';
 import '../theme.dart';
 
@@ -31,7 +32,10 @@ class FavoriteButton extends StatelessWidget {
           tooltip: saved ? 'Remove from saved' : 'Save',
           visualDensity: compact ? VisualDensity.compact : null,
           padding: compact ? EdgeInsets.zero : null,
-          onPressed: () => Favorites.instance.toggle(activityId),
+          onPressed: () {
+            final nowSaved = Favorites.instance.toggle(activityId);
+            Analytics.event(nowSaved ? 'activity_save' : 'activity_unsave');
+          },
         );
       },
     );

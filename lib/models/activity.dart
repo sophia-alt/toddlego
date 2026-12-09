@@ -24,6 +24,9 @@ class Activity {
   final double latitude;
   final double longitude;
   final String? type; // one_time, recurring, static
+
+  /// Which adapter it came from, e.g. "bibliocommons" (`source`).
+  final String? source;
   final bool? isAllDay;
   final String? venueId; // doc in `venues`, which has the street address
 
@@ -68,6 +71,7 @@ class Activity {
     required this.latitude,
     required this.longitude,
     this.type,
+    this.source,
     this.isAllDay,
     this.venueId,
     this.locationDetails,
@@ -159,6 +163,7 @@ class Activity {
       latitude: lat,
       longitude: lon,
       type: data['type'] as String?,
+      source: data['source'] as String?,
       isAllDay: isAllDay,
       venueId: data['venueId'] as String?,
       locationDetails: (data['locationDetails'] as String?)?.trim(),
