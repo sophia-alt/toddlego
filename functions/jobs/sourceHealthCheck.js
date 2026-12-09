@@ -11,7 +11,7 @@ const { runHealthCheck } = require("../utils/sourceHealth");
  */
 exports.sourceHealthCheck = onSchedule(
     {
-        schedule: "0 13 * * *", // Every day at 13:00 UTC, after the last sync (CivicPlus, 11:00)
+        schedule: "0 13 * * *", // Every day at 13:00 UTC, after the last sync (Sky Zone, 11:30)
         secrets: [FEEDBACK_GMAIL_APP_PASSWORD],
         timeoutSeconds: 120,
         memory: "256MiB",

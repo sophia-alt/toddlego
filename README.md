@@ -42,7 +42,7 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 ### Tech Stack
 - **Frontend**: Flutter (Dart 3.10.4+)
 - **Backend**: Firebase (Firestore, Cloud Functions, Hosting)
-- **Data Pipeline**: Structured adapters for BiblioCommons, LibCal, Communico, CivicPlus and The Events Calendar (no LLM)
+- **Data Pipeline**: Structured adapters for BiblioCommons, LibCal, Communico, CivicPlus, The Events Calendar and Sky Zone (no LLM)
 - **APIs**: Google Maps (geocoding new venues)
 
 ---
@@ -78,7 +78,8 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 │  │                                                      │    │
 │  │  • bibliocommonsRssSync   • libcalEventsSync        │    │
 │  │  • communicoEventsSync    • civicplusEventsSync     │    │
-│  │  • tecEventsSync          (all daily)               │    │
+│  │  • tecEventsSync          • skyzoneEventsSync       │    │
+│  │                           (all daily)               │    │
 │  │  • sourceHealthCheck (daily) • feedbackEmailer      │    │
 │  └────────────────────────────────────────────────────┘    │
 └───────────────────────┬──────────────────────────────────────┘
@@ -91,6 +92,7 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 │  • Library calendars: BiblioCommons, LibCal, Communico      │
 │  • City and park district calendars: CivicPlus              │
 │  • Museums and parks: The Events Calendar                   │
+│  • Trampoline parks: Sky Zone timetables                    │
 │  • Google Maps API (geocoding new venues)                   │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -179,7 +181,7 @@ apps/toddlego/
 
 See [PIPELINE_SETUP.md](PIPELINE_SETUP.md) for the full source list, schedules, and how to add a source.
 
-**Sync jobs** (`functions/jobs/`, each daily): `bibliocommonsRssSync`, `tecEventsSync`, `libcalEventsSync`, `communicoEventsSync`, `civicplusEventsSync`. Each one:
+**Sync jobs** (`functions/jobs/`, each daily): `bibliocommonsRssSync`, `tecEventsSync`, `libcalEventsSync`, `communicoEventsSync`, `civicplusEventsSync`, `skyzoneEventsSync`. Each one:
 - reads every configured library, site or city through its platform adapter in `functions/sources/`,
 - keeps events for young children in the next 60 days,
 - resolves the venue (`utils/venues.js`) and links weekly sessions into a series (`utils/series.js`),
