@@ -11,9 +11,10 @@ Every activity in the app comes from a calendar platform's own structured feed (
 | `libcalEventsSync` | Springshare LibCal (JSON) | 10:00 | 6 libraries: Mountain View, Burlingame, Mill Valley, San Leandro, San Mateo, Larkspur |
 | `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley and Belvedere Tiburon libraries |
 | `civicplusEventsSync` | CivicPlus (calendar pages) | 11:00 | 12 city and park district calendars |
+| `skyzoneEventsSync` | Sky Zone (timetable JSON in park pages) | 11:30 | Little Leapers and Sensory Hours at Sky Zone Fremont, Concord and Vacaville |
 | `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
 
-Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, stamps each event it found with `lastVerifiedAt`, marks stored events the source has cancelled (`cancelled: true`, shown as cancelled in the app until they end), and removes events the source no longer lists. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.
+Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, stamps each event it found with `lastVerifiedAt`, marks stored events the source has cancelled (`cancelled: true`, shown as cancelled in the app until they end), and removes events the source no longer lists. Sky Zone's weekly programs have no dates, so its sessions are generated from the timetable for the next 4 weeks; dates a park marks as off, and holiday closures, are marked cancelled. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.
 
 ## 2. Rules for adding a source
 
@@ -34,6 +35,7 @@ Add an entry to the list in the platform's adapter:
 | Communico | `COMMUNICO_LIBRARIES` | `functions/sources/communico.js` |
 | CivicPlus | `CIVICPLUS_CITIES` | `functions/sources/civicplus.js` |
 | The Events Calendar | `TEC_SITES` | `functions/sources/tec.js` |
+| Sky Zone | `SKYZONE_PARKS` | `functions/sources/skyzone.js` |
 
 For BiblioCommons, `node discover-bibliocommons-audiences.js <tenant>` prints the audience IDs to paste in.
 
@@ -48,7 +50,7 @@ syncLibrary(COMMUNICO_LIBRARIES[0], { dryRun: true }).then((r) => console.log(r.
 '
 ```
 
-The other jobs export the same kind of function: `syncTenant` (BiblioCommons), `syncSite` (TEC), `syncLibrary` (LibCal) and `syncCity` (CivicPlus).
+The other jobs export the same kind of function: `syncTenant` (BiblioCommons), `syncSite` (TEC), `syncLibrary` (LibCal), `syncCity` (CivicPlus) and `syncPark` (Sky Zone).
 
 ## 4. Test and deploy
 
