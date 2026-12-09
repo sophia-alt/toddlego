@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../analytics.dart';
 import '../cities.dart';
 import '../filters.dart';
 import '../models/activity.dart';
@@ -214,6 +215,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _applySettings(AppSettings next) {
     final wasCity = _pickedCity;
+    for (final (name, parameters) in settingsChangeEvents(_settings, next)) {
+      Analytics.event(name, parameters);
+    }
     setState(() => _settings = next);
     SettingsStore.save(next);
     _reload();
@@ -250,6 +254,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openSettings() {
+    Analytics.screen('settings');
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -299,6 +304,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openSaved() {
+    Analytics.screen('saved');
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => SavedScreen(distanceTo: _distanceTo)),
@@ -307,6 +313,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openWeekly() {
     final origin = _origin;
+    Analytics.screen('weekly_schedule');
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -674,14 +681,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               activity: item.activity,
               distanceMiles: item.distance,
               now: now,
-              onTap: () => Navigator.push(
+              onTap: () => openActivity(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => ActivityDetailScreen(
-                    activity: item.activity,
-                    distanceMiles: item.distance,
-                  ),
-                ),
+                item.activity,
+                distanceMiles: item.distance,
+                from: 'home',
               ),
             );
           },

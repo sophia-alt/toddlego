@@ -1,4 +1,4 @@
-package com.example.toddlego
+package com.plainstudio.toddlego
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -22,6 +22,31 @@ class AppSettings {
   );
 }
 
+/// Usage events for what changed between two settings, e.g.
+/// `filter_change {filter: distance, value: twenty}`. The picked city's name
+/// is not reported, only whether a city or the device location is used.
+List<(String, Map<String, Object>)> settingsChangeEvents(
+  AppSettings before,
+  AppSettings after,
+) {
+  final b = before.filters;
+  final a = after.filters;
+  (String, Map<String, Object>) filter(String name, String value) =>
+      ('filter_change', {'filter': name, 'value': value});
+  return [
+    if (a.timeFrame != b.timeFrame) filter('time_frame', a.timeFrame.name),
+    if (a.distance != b.distance) filter('distance', a.distance.name),
+    if (a.ageBand != b.ageBand) filter('age', a.ageBand?.name ?? 'any'),
+    if (a.indoorOnly != b.indoorOnly)
+      filter('indoor_only', a.indoorOnly ? 'on' : 'off'),
+    if (after.cityName != before.cityName)
+      (
+        'location_choice',
+        {'choice': after.cityName == null ? 'device' : 'city'},
+      ),
+  ];
+}
+
 class SettingsStore {
   static const _timeFrame = 'filters.timeFrame';
   static const _ageBand = 'filters.ageBand';

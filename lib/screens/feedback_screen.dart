@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../analytics.dart';
 import '../feedback.dart';
 import '../theme.dart';
 import '../widgets/components.dart';
@@ -13,6 +14,7 @@ void openFeedback(
   required Map<String, Object?> screenContext,
   FeedbackCategory category = FeedbackCategory.bug,
 }) {
+  Analytics.screen('feedback');
   Navigator.push(
     context,
     MaterialPageRoute(

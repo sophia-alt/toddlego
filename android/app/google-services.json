@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "594517689858",
+    "project_id": "toddlego-81c25",
+    "storage_bucket": "toddlego-81c25.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:594517689858:android:dc0ad68148b5acb0b3491b",
+        "android_client_info": {
+          "package_name": "com.plainstudio.toddlego"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCg_WYRGj9NGuFN02a94aoxgjg7cFkcuLg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
