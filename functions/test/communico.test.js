@@ -99,6 +99,18 @@ test("shared audience rules: all-ages tagging and grown-up audiences", () => {
     assert.strictEqual(classifyEvent(["Families", "Adults"], [], "Family Dance Party").ageRange, "All");
 });
 
+test("shared audience rules: family events for everyone need a sign that children take part", () => {
+    const everyone = ["Adults", "Teens", "School Age", "Preschool", "Baby/Toddler", "Family Friendly"];
+    assert.strictEqual(classifyEvent(everyone, ["Special Event"], "Friends of the Library Book Sale").include, false);
+    assert.strictEqual(classifyEvent(["Adults", "Teens", "Family Friendly"], ["Classes & Learning"], "Waste Sorting Workshop").include, false);
+    assert.strictEqual(classifyEvent(["Adults", "Teens", "School Age", "Family Friendly"], ["Games & Gaming"], "Chess Club").include, false);
+    assert.strictEqual(classifyEvent(everyone, ["Arts & Crafts"], "Saturday Crafternoons: Christmas Wreaths").ageRange, "All", "category");
+    assert.strictEqual(classifyEvent(["Adults", "Family Friendly"], [], "Movie Night for Kids").ageRange, "All", "title");
+    // Family events with no teen or adult label are kept as before
+    assert.strictEqual(classifyEvent(["Children", "Families"], ["STEAM"], "Astra Astronomy - Explore the Stars!").ageRange, "All");
+    assert.strictEqual(classifyEvent(["Children", "Family"], ["Entertainment"], "Marionettes Present: The North Pole Review!").ageRange, "All");
+});
+
 test("fetchAllEvents asks for 60 days from today (Pacific) in one request", async () => {
     const urls = [];
     const fetchImpl = async (url, opts) => {
@@ -154,4 +166,20 @@ test("every configured library has branches with IDs and valid coordinates", () 
             assert.ok(p.address, `${p.name} has an address`);
         }
     }
+});
+
+test("Solano and Napa county branches are matched by their Communico location", () => {
+    const venueOf = (tenant, locationId, location) => {
+        const library = communico.COMMUNICO_LIBRARIES.find((l) => l.tenant === tenant);
+        const event = { ...EVENTS.find((e) => e.id === "301"), location_id: locationId, location };
+        return communico.buildActivity(library, event, { nowSec: NOW })?.venue;
+    };
+    assert.strictEqual(venueOf("solanolibrary", "3499", "Vallejo John F. Kennedy Library").address, "505 Santa Clara St, Vallejo, CA 94590");
+    assert.strictEqual(venueOf("solanolibrary", "3492", "Fairfield Civic Center Library").name, "Fairfield Civic Center Library");
+    assert.strictEqual(venueOf("solanolibrary", "3497", "Vacaville Cultural Center Library").name, "Vacaville Cultural Center Library");
+    assert.strictEqual(venueOf("napalibrary", "3338", "Napa Library").name, "Napa Main Library");
+    assert.strictEqual(venueOf("napalibrary", "3346", "American Canyon Library").name, "American Canyon Library");
+    // A place that is not a listed branch is skipped, not shown at a branch's address
+    assert.strictEqual(venueOf("solanolibrary", "3489", "Dixon Senior/Multi-Use Center"), undefined);
+    assert.strictEqual(venueOf("napalibrary", "3401", "Virtual Library"), undefined);
 });

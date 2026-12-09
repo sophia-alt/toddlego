@@ -22,6 +22,9 @@ const OLDER_AUDIENCE = /grade|\bK\s?-\s?\d|tween|teen|middle school|high school|
 // Grown-up labels. Some libraries tag events for everyone with every age group, from
 // "Early Childhood" to "Adults"; on those, the young-child labels say nothing.
 const GROWN_UP_AUDIENCE = /teen|adult|senior/i;
+// Words in a title or category that show an event for everyone is one children take part in
+// ("Craft for Kids", "Arts & Crafts", "Family Dance Party"), unlike a book sale or a lecture
+const CHILD_ACTIVITY = /\bkids?\b|child|craft|puppet|\bplay|music|\bsing|dance|movie|lego|paint|\bart\b|magic|\bfamil(y|ies)\b/i;
 const SCHOOL_AGE_TITLE = /homework|after[- ]?school|tutor|\btweens?\b|\bteens?\b|grades?\s*\d|\bK\s?-\s?\d/i;
 // An age span in a title, e.g. "Storytime for Ages 2-5", "Tween LEGO Club (Ages 9-13)"
 const AGE_SPAN = /\bages?\s*(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\b/i;
@@ -69,7 +72,10 @@ function classifyEvent(audiences, categories, title) {
 
     // Library storytimes without a stated age are for babies to preschoolers
     if (text.some((t) => STORYTIME.test(t))) return { include: true, ageRange: "0-5 years", ageRangeYears: [0, 5] };
-    if (family) return { include: true, ageRange: "All", ageRangeYears: null };
+    // A family event also tagged for teens or adults is for everyone, which some libraries
+    // use for book sales and lectures: it needs a sign that children take part
+    const childActivity = [...categories, title].some((t) => CHILD_ACTIVITY.test(t));
+    if (family && (!forEveryone || childActivity)) return { include: true, ageRange: "All", ageRangeYears: null };
     // "Children" alone covers school-age clubs and classes, so it is not enough
     return no;
 }
