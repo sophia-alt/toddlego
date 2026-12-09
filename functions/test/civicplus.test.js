@@ -1,5 +1,6 @@
 // Offline tests for the CivicPlus adapter (sources/civicplus.js) and the iCalendar parser
-// (utils/ical.js). A synthetic feed and a fake fetch; no network, Firestore or paid APIs.
+// (utils/ical.js). Synthetic events and pages and a fake fetch; no network, Firestore or paid
+// APIs.
 process.env.TZ = "America/Los_Angeles";
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "offline-test";
 
@@ -135,23 +136,139 @@ test("cancelled events are reported; left-out events are null", () => {
     for (const uid of [503, 504, 510]) assert.strictEqual(build(uid), null, String(uid));
 });
 
-test("reads each category feed once, keeps an event listed twice once, and survives a failed feed", async () => {
-    const city = { ...CITY, categories: { 31: "Special Events", 35: "Arts", 40: "Teens" }, familyCategories: [35] };
+const page = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8");
+const pacific = (s) => Date.parse(`${s}-08:00`) / 1000; // December to March is PST
+const DANVILLE = { ...CITY, id: "exampletown", town: "Danville", layout: "classic", categories: { 24: "Recreation Events", 25: "Community Events" }, familyCategories: [25], eventPages: [] };
+const HARD = { ...CITY, id: "examplerec", layout: "modern", categories: { 14: "Main Calendar", 31: "Special Events" }, familyCategories: [31],
+    eventPages: [{ path: "/2058/Special-Events", category: "Special Events", categoryId: 31 }] };
+const DEC_8 = pacific("2026-12-08T09:00:00");
+
+test("classic calendar pages: events with their category, times, place and address", () => {
+    const got = civicplus.parseClassicList(page("civicplus-classic-list.html"));
+    assert.deepStrictEqual(got.map((e) => e.uid), ["4151", "4150", "4085", "4200", "4151"]);
+    const elf = got[0];
+    assert.strictEqual(elf.summary, "Elf Workshop (1-9 Yrs)");
+    assert.strictEqual(elf.category, "Recreation Events");
+    assert.strictEqual(elf.categoryId, 24);
+    assert.strictEqual(elf.start, pacific("2026-12-11T16:00:00"));
+    assert.strictEqual(elf.end, pacific("2026-12-11T17:30:00"));
+    assert.deepStrictEqual(elf.place, { place: "Danville Community Center & Library", room: "Valley Oak Room", address: "420 Front Street Danville CA 94526", town: "Danville" });
+    // An event over several days, at a place nobody named
+    assert.strictEqual(got[1].end, pacific("2026-12-11T17:00:00"));
+    assert.deepStrictEqual(got[1].place, { place: "", room: null, address: "", town: "Danville" });
+    // No time: all day
+    assert.strictEqual(got[3].allDay, true);
+    assert.strictEqual(got[3].start, pacific("2026-12-20T00:00:00"));
+
+    const { activity, venue } = civicplus.buildActivity(DANVILLE, elf, { nowSec: DEC_8 });
+    assert.strictEqual(activity.ageRange, "1-9 years");
+    assert.strictEqual(activity.durationMinutes, 90);
+    assert.strictEqual(activity.locationDetails, "Valley Oak Room");
+    assert.strictEqual(activity.description, "Make a gift with Santa's helpers. Bring an apron.");
+    assert.strictEqual(activity.sourceUrl, "https://www.example-city.gov/Calendar.aspx?EID=4151");
+    assert.deepStrictEqual(venue, { name: "Danville Community Center & Library", geocodeQuery: "Danville Community Center & Library, 420 Front Street Danville CA 94526" });
+    assert.strictEqual(civicplus.buildActivity(DANVILLE, got[1], { nowSec: DEC_8 }), null, "no place or address");
+    assert.strictEqual(civicplus.buildActivity(DANVILLE, got[3], { nowSec: DEC_8 }).activity.venue, "Historic Downtown, Danville");
+});
+
+test("modern calendar pages: events by day, and the address from an event's own page", () => {
+    const got = civicplus.parseModernList(page("civicplus-modern-list.html"), HARD);
+    assert.strictEqual(got.length, 7);
+    const preK = got[0];
+    assert.strictEqual(preK.uid, "2688");
+    assert.strictEqual(preK.summary, "HARD's Pre-K Holiday Helpers- Castro Valley");
+    assert.strictEqual(preK.start, pacific("2026-12-11T13:00:00"));
+    assert.strictEqual(preK.end, pacific("2026-12-11T16:00:00"));
+    assert.strictEqual(preK.categoryId, 31);
+    assert.strictEqual(preK.place.place, "Castro Valley Community Center");
+    assert.strictEqual(preK.eventUrl, "https://www.example-city.gov/m/calendar/event/detail/2688");
+    assert.strictEqual(got[2].summary, "California Revels Presents The Midwinter Revels", "stray characters are dropped");
+    assert.strictEqual(got[2].end, undefined, "a start time only");
+    assert.strictEqual(got[5].place.place, "District Office, Board Room");
+    assert.strictEqual(got[5].categoryId, 14);
+
+    const detail = civicplus.parseModernDetail(page("civicplus-modern-detail.html"));
+    assert.strictEqual(detail.address, "18988 Lake Chabot Road Castro Valley CA 94546");
+    assert.strictEqual(detail.town, "Castro Valley");
+    assert.strictEqual(detail.cost, "$10");
+    assert.strictEqual(detail.registrationUrl, "https://anc.apm.activecommunities.com/haywardrec/activity/search/detail/35430?onlineSiteId=0&locale=en-US");
+    assert.match(detail.description, /Children will enjoy holiday arts n crafts/);
+    assert.doesNotMatch(detail.description, /District Administration Office/);
+});
+
+test("a site's own event page: headings followed by a date, time and place", () => {
+    const got = civicplus.parseEventPage(page("civicplus-event-page.html"), HARD, HARD.eventPages[0]);
+    assert.deepStrictEqual(got.map((e) => e.summary), ["Royal Adventure Day", "Friday Night Social", "Lunar New Year Festival in the Park",
+        "Pop-Up Spring Boutique", "82nd Annual Egg Hunt & Bonnet Parade"], "headings without a date are not events");
+    const royal = got[0];
+    assert.strictEqual(royal.uid, "page-royal-adventure-day-20270130");
+    assert.strictEqual(royal.start, pacific("2027-01-30T10:00:00"));
+    assert.strictEqual(royal.end, pacific("2027-01-30T11:30:00"));
+    assert.deepStrictEqual(royal.place, { place: "Sorensdale Recreation Center", room: null, address: "275 Goodwin Street Hayward CA 94544", town: "Hayward" });
+    assert.strictEqual(got[4].allDay, true, "Time TBD");
+    assert.doesNotMatch(String(got[4].description), /More Events/, "the page's other widgets are not the description");
+
+    const built = (e) => civicplus.buildActivity(HARD, e, { nowSec: DEC_8 });
+    const { activityId, activity } = built(royal);
+    assert.strictEqual(activityId, "civicplus_examplerec_page-royal-adventure-day-20270130");
+    assert.strictEqual(activity.sourceUrl, "https://www.example-city.gov/2058/Special-Events");
+    assert.strictEqual(activity.requiresBooking, true);
+    assert.match(activity.registrationUrl, /activity\/search\/detail\/36902/);
+    assert.strictEqual(activity.venue, "Sorensdale Recreation Center, Hayward");
+    assert.match(activity.description, /^Embark on a majestic adventure!/);
+    assert.strictEqual(built(got[2]).activity.requiresBooking, false, "a 'Learn more' link is not a sign-up");
+    assert.strictEqual(built(got[1]), null, "described as for adults");
+    assert.strictEqual(built(got[3]), null, "at a senior center");
+    assert.strictEqual(built(got[4]).activity.venue, "Kennedy Park, Hayward");
+});
+
+test("a classic city is read a month at a time, with the crawl delay between requests", async () => {
     const urls = [];
+    const waits = [];
     const fetchImpl = async (url) => {
         urls.push(url);
-        if (url.includes("catID=40")) return { ok: false, status: 500 };
-        return { ok: true, status: 200, text: async () => FEED };
+        if (url.includes("month=1&")) return { ok: false, status: 500 };
+        return { ok: true, status: 200, text: async () => page("civicplus-classic-list.html") };
     };
-    const { events: got, complete } = await civicplus.fetchAllEvents(city, { fetchImpl, sleep: async () => {} });
-    assert.deepStrictEqual(urls, [35, 31, 40].map((c) => civicplus.feedUrl(city, c)), "family categories first");
-    assert.strictEqual(got.length, 11);
-    assert.strictEqual(got[0].category, "Arts", "first category wins");
-    assert.strictEqual(got[0].categoryId, 35);
-    assert.strictEqual(complete, false, "a failed feed means unlisted events are not removed");
+    const { events: got, complete } = await civicplus.fetchAllEvents(DANVILLE, { fetchImpl, sleep: async (ms) => waits.push(ms), nowSec: DEC_8 });
+    assert.deepStrictEqual(urls, [[2026, 12], [2027, 1], [2027, 2]].map(([y, m]) => `https://www.example-city.gov/calendar.aspx?view=list&year=${y}&month=${m}&CID=24,25`));
+    assert.deepStrictEqual(waits, [0, 0], "CITY sets no delay; one wait before each later request");
+    assert.deepStrictEqual(got.map((e) => e.uid), ["4151", "4150", "4085", "4200"], "an event listed twice is kept once");
+    assert.strictEqual(got[0].categoryId, 24, "first listing wins");
+    assert.strictEqual(complete, false, "a failed page means unlisted events are not removed");
+    assert.strictEqual(civicplus.CIVICPLUS_CITIES[0].crawlDelaySec, 10, "robots.txt: Crawl-delay: 10");
 
     const down = async () => ({ ok: false, status: 403 });
-    await assert.rejects(civicplus.fetchAllEvents(city, { fetchImpl: down, sleep: async () => {} }), /every category feed failed/);
+    await assert.rejects(civicplus.fetchAllEvents(DANVILLE, { fetchImpl: down, sleep: async () => {}, nowSec: DEC_8 }), /every calendar page failed/);
+});
+
+test("a modern city: one list page, one event page per kept event and place, then its own pages", async () => {
+    const urls = [];
+    const fetchImpl = async (url) => {
+        urls.push(url.replace("https://www.example-city.gov", ""));
+        const name = url.includes("/event/detail/") ? "civicplus-modern-detail.html" :
+            url.includes("/2058/") ? "civicplus-event-page.html" : "civicplus-modern-list.html";
+        return { ok: true, status: 200, text: async () => page(name) };
+    };
+    const { events: got, complete } = await civicplus.fetchAllEvents(HARD, { fetchImpl, sleep: async () => {}, nowSec: DEC_8 });
+    assert.deepStrictEqual(urls, [
+        "/m/calendar?view=List&cat=14,31&startDate=12%2F08%2F2026&endDate=02%2F06%2F2027",
+        "/m/calendar/event/detail/2688", // Pre-K
+        "/m/calendar/event/detail/2734", // Midwinter Revels: three sessions, read once
+        "/m/calendar/event/detail/2608", // Tour the Gardens
+        "/2058/Special-Events",
+    ], "Parents' Night Out and the board meeting are left out, so their pages are not read");
+    assert.strictEqual(complete, true);
+    assert.strictEqual(got.length, 6 + 5, "the session listed on two days once, plus the page's events");
+    const preK = got.find((e) => e.uid === "2688");
+    assert.strictEqual(preK.place.address, "18988 Lake Chabot Road Castro Valley CA 94546");
+    assert.strictEqual(preK.cost, "$10");
+    const { activity, venue } = civicplus.buildActivity(HARD, preK, { nowSec: DEC_8 });
+    assert.strictEqual(activity.venue, "Castro Valley Community Center");
+    assert.strictEqual(activity.cost, "$10");
+    assert.strictEqual(activity.requiresBooking, true);
+    assert.strictEqual(venue.geocodeQuery, "Castro Valley Community Center, 18988 Lake Chabot Road Castro Valley CA 94546");
+    assert.strictEqual(got.find((e) => e.uid === "2735").place.address, "18988 Lake Chabot Road Castro Valley CA 94546", "shared with the first session");
 });
 
 test("supersedes Gemini-scraped activities from the same site", () => {

@@ -236,7 +236,7 @@ See [PIPELINE_SETUP.md](PIPELINE_SETUP.md) for the full source list, schedules, 
 
 ### 4. **Structured Feeds Instead of Scraping**
 
-**Decision**: Read each calendar platform's own feed (RSS, iCalendar, JSON) with a per-platform adapter; no LLM
+**Decision**: Read each calendar platform's own feed (RSS, JSON), or its public calendar pages where robots.txt closes the feed (CivicPlus), with a per-platform adapter; no LLM
 
 **Rationale**:
 - No per-event cost, and no invented or misread events
@@ -388,7 +388,7 @@ The full model is `lib/models/activity.dart`. The main fields:
 
 3. **Calendar platforms** (public feeds, no API keys)
    - **BiblioCommons** (RSS), **Springshare LibCal** (JSON), **Communico** (JSON): library events
-   - **CivicPlus** (iCalendar): city and park district calendars
+   - **CivicPlus** (calendar pages): city and park district calendars
    - **The Events Calendar** (JSON): museums and parks
 
 ---
