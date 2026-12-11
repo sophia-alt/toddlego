@@ -29,6 +29,8 @@ const USER_AGENT = "ToddleGoBot/0.1 (family events listing; links back to each e
  * - enabled: false to keep a site's config but skip it in the daily sync (with the reason).
  * - localTimes: read the listed local times as Pacific time, for a site whose time zone
  *   setting is a fixed offset ("UTC-7"), which makes its UTC times an hour off in winter.
+ * - eventNotes: for events matching `title` that the site lists with no description or cost
+ *   of their own: the description, cost and ticket page to show instead.
  */
 const TEC_SITES = [
     {
@@ -127,6 +129,39 @@ const TEC_SITES = [
         costNote: null,
         category: "Nature Program",
     },
+    {
+        id: "ncry",
+        baseUrl: "https://www.ncry.org",
+        // Train of Lights boards at Niles or Sunol; Niles is the station in Fremont. The
+        // coordinates are the Niles platform in OpenStreetMap (the street address geocodes
+        // a mile south).
+        venue: {
+            name: "Niles Canyon Railway (Niles Station)",
+            address: "37029 Mission Blvd, Fremont, CA 94536",
+            lat: 37.5781393,
+            lng: -121.9804622,
+        },
+        venueType: "attraction",
+        isIndoor: false, // coaches and open cars
+        crawlDelaySec: 2, // robots.txt sets none
+        // Heritage train rides for all ages
+        ageRange: "All",
+        ageRangeYears: null,
+        costNote: "Tickets required",
+        category: "Train Ride",
+        // The calendar lists each Train of Lights night as all-day, with no description:
+        // departure times are only on the ticket page
+        eventNotes: [
+            {
+                title: /^train of lights$/i,
+                description: "Evening holiday ride through Niles Canyon on a train decorated with lights. " +
+                    "Board at Niles Station in Fremont or at Sunol Station (6 Kilkare Rd, Sunol). " +
+                    "Departure times and tickets are on the railway's site; children under 3 ride free on a lap.",
+                cost: "Tickets required; under 3 free on a lap",
+                registrationUrl: "https://www.ncry.org/ride/train-of-lights/",
+            },
+        ],
+    },
 ];
 
 // Calendar entries that are not activities: opening hours and closures
@@ -220,11 +255,12 @@ function buildActivity(site, event, { nowSec }) {
         : listedEnd;
     const { endTime, durationMinutes, durationEstimated } = sessionDuration(title, startTime, end);
     const cost = decodeEntities(event.cost).trim();
+    const note = (site.eventNotes || []).find((n) => n.title.test(title)) || {};
 
     const activity = {
         title,
         venue: site.venue.name,
-        description: description || null,
+        description: description || note.description || null,
         startTime,
         endTime,
         durationMinutes,
@@ -234,9 +270,9 @@ function buildActivity(site, event, { nowSec }) {
         age_range: audience.ageRangeYears,
         // Programs at these sites come with paid admission unless the event says it is free
         isFree: /^free\b/i.test(cost),
-        cost: cost || site.costNote || null,
-        requiresBooking: false,
-        registrationUrl: null,
+        cost: cost || note.cost || site.costNote || null,
+        requiresBooking: !!note.registrationUrl,
+        registrationUrl: note.registrationUrl || null,
         locationDetails: event.venue && event.venue.venue ? decodeEntities(event.venue.venue) : null,
         isVirtual: !!event.is_virtual,
         isIndoor: site.isIndoor && !event.is_virtual,
