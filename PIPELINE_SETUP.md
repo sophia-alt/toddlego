@@ -7,10 +7,10 @@ Every activity in the app comes from a calendar platform's own structured feed (
 | Job | Platform | Runs daily (UTC) | Covers |
 |---|---|---|---|
 | `bibliocommonsRssSync` | BiblioCommons (RSS) | 09:00 | 8 library systems: Alameda County, San Jose, Oakland, Contra Costa, Santa Clara County, Palo Alto, Marin, San Mateo County |
-| `tecEventsSync` | The Events Calendar (JSON) | 09:30 | Children's Fairyland, Oakland Museum of California, CuriOdyssey |
+| `tecEventsSync` | The Events Calendar (JSON) | 09:30 | Children's Fairyland, Oakland Museum of California, CuriOdyssey, Environmental Volunteers EcoCenter |
 | `libcalEventsSync` | Springshare LibCal (JSON) | 10:00 | 6 libraries: Mountain View, Burlingame, Mill Valley, San Leandro, San Mateo, Larkspur |
 | `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley and Belvedere Tiburon libraries |
-| `civicplusEventsSync` | CivicPlus (calendar pages) | 11:00 | 12 city and park district calendars |
+| `civicplusEventsSync` | CivicPlus (calendar pages) | 11:00 | 16 city and park district calendars (four of them for city libraries: Richmond, San Bruno, San Anselmo, St. Helena) |
 | `skyzoneEventsSync` | Sky Zone (timetable JSON in park pages) | 11:30 | Little Leapers and Sensory Hours at Sky Zone Fremont, Concord and Vacaville |
 | `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
 

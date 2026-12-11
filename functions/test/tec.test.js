@@ -124,3 +124,15 @@ test("sites with includeCategories keep only those categories; exhibition closin
     assert.strictEqual(tec.classifyEvent(["Special Event"], "Member Morning", SITE).include, false);
     assert.strictEqual(tec.classifyEvent(["Special Event"], "Sensory Sunday", SITE).include, true);
 });
+
+test("a site with a fixed-offset time zone is read in local Pacific time", () => {
+    const event = { id: 901, title: "Science Saturday at the EcoCenter", status: "publish", categories: [{ name: "EcoCenter" }],
+        start_date: "2026-12-12 10:00:00", end_date: "2026-12-12 13:00:00",
+        utc_start_date: "2026-12-12 17:00:00", utc_end_date: "2026-12-12 20:00:00", url: "https://example.org/event/901" };
+    const at10 = Date.parse("2026-12-12T18:00:00Z") / 1000; // 10:00 PST
+    assert.strictEqual(tec.buildActivity({ ...SITE, localTimes: true }, event, { nowSec: NOW }).activity.startTime, at10);
+    assert.strictEqual(tec.buildActivity({ ...SITE, localTimes: true }, event, { nowSec: NOW }).activity.durationMinutes, 180);
+    assert.strictEqual(tec.buildActivity(SITE, event, { nowSec: NOW }).activity.startTime, at10 - 3600, "the UTC time is an hour early");
+    const closed = { ...event, id: 902, title: "Winter Holidays \u2013 EV Offices Closed" };
+    assert.strictEqual(tec.buildActivity(SITE, closed, { nowSec: NOW }), null, "closure notices are not activities");
+});
