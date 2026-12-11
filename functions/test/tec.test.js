@@ -136,3 +136,41 @@ test("a site with a fixed-offset time zone is read in local Pacific time", () =>
     const closed = { ...event, id: 902, title: "Winter Holidays \u2013 EV Offices Closed" };
     assert.strictEqual(tec.buildActivity(SITE, closed, { nowSec: NOW }), null, "closure notices are not activities");
 });
+
+test("fills in a site's notes for an all-day event listed with no description or cost", () => {
+    const ncry = tec.TEC_SITES.find((s) => s.id === "ncry");
+    // Shaped like the railway's feed: one all-day event per night, no description or cost
+    const night = {
+        id: 7393,
+        title: "Train of Lights",
+        description: "",
+        excerpt: "",
+        url: "https://www.ncry.org/event/train-of-lights-2026-12-11/",
+        all_day: true,
+        start_date: "2026-12-11 00:00:00",
+        end_date: "2026-12-11 23:59:59",
+        utc_start_date: "2026-12-11 08:00:00",
+        utc_end_date: "2026-12-12 07:59:59",
+        cost: "",
+        categories: [],
+        venue: { venue: "Sunol and Niles" },
+        status: "publish",
+    };
+    const { activityId, activity } = tec.buildActivity(ncry, night, { nowSec: NOW });
+    assert.strictEqual(activityId, "tec_ncry_7393");
+    assert.strictEqual(activity.isAllDay, true);
+    assert.strictEqual(activity.venue, "Niles Canyon Railway (Niles Station)");
+    assert.match(activity.description, /Departure times and tickets are on the railway's site/);
+    assert.strictEqual(activity.cost, "Tickets required; under 3 free on a lap");
+    assert.strictEqual(activity.requiresBooking, true);
+    assert.strictEqual(activity.registrationUrl, "https://www.ncry.org/ride/train-of-lights/");
+    assert.strictEqual(activity.sourceUrl, night.url);
+    assert.strictEqual(activity.ageRange, "All");
+
+    // Another ride on the same site keeps its own text and gets only the site's cost note
+    const other = tec.buildActivity(ncry, { ...night, id: 8001, title: "Easter Bunny Train", description: "<p>Ride with the bunny.</p>" }, { nowSec: NOW }).activity;
+    assert.strictEqual(other.description, "Ride with the bunny.");
+    assert.strictEqual(other.cost, "Tickets required");
+    assert.strictEqual(other.requiresBooking, false);
+    assert.strictEqual(other.registrationUrl, null);
+});
