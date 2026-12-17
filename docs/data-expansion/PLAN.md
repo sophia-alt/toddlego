@@ -1,8 +1,8 @@
 # Bay Area data expansion
 
-Scope starts at cc71a08. Prioritize parents of children aged 0–2 and 2–4 in the existing city picker and 5/10/20 mile radii.
+Baseline cc71a08. Target families with children 0–2 and 2–4 in ToddleGo's Bay Area cities and 5/10/20-mile filters.
 
-1. Audit configured feeds, test the baseline and verify at least one non-library import. Local snapshot path verified. Current publisher verification pending.
-2. Verify three independent new publishers across categories. Start with children's museums, a farm and outdoor programs. The six NPS sites count as one dataset.
-3. For each approved feed, dry-run against the same clock and compare unique venue, program, local date and start time against existing sources. Check overlap by age band, area and next 7/60 days. Separate destinations throughout.
-4. Re-run emulator and client checks, measure duplicate rates, read/write costs and freshness across repeated days, document gaps. Local regression done. No production writes, merges or deployment.
+1. Audit and test one real source. Completed with the Hidden Villa calendar and separate archived places import.
+2. Integrate three independent publishers. Verified Hidden Villa, Children's Museum of Sonoma County and Gardens of Golden Gate Park via live requests and local database writes.
+3. Compare program variety, age evidence and geography. Verified 37 sessions in three markets. Keep permanent places separate. Next targets are SF Zoo and Bay Area Discovery Museum once venue coordinates and permitted feeds are available.
+4. Run regression, emulator replay, nearby discovery and documentation checks. Local verification complete. Monitor freshness across days and verify redistribution rights before any production release. No deployment or merge authorized.

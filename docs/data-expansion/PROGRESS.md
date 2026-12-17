@@ -1,8 +1,8 @@
-# Handoff
+# Handoff · December 17, 2026
 
-Branch dev/data-expansion. Audit, archived park import, directory, Sky Zone fixes and local regression completed. No production changes. See [validation](VALIDATION.md).
+Branch dev/data-expansion. The three-publisher development milestone is complete. Two live runs yielded 37 dated sessions across four venues. The prior 13-place directory remains separate. See [validation](VALIDATION.md) and [source evidence](SOURCE_REGISTRY.md). No production reads, writes, deployment or merge.
 
-1. Enable narrowly scoped public HTTPS access from [the registry](SOURCE_REGISTRY.md). The cloud confirmation did not complete. Check effective grants before retrying. Verify crawler rules, redirects and commercial terms per host. An environment CONNECT denial is independent of an origin refusal.
-2. Prioritize CDM San Jose and Bay Area Discovery Museum for preschool sessions, Hidden Villa for farm visits, then East Bay Regional Park District for family walks. Inspect published structured feeds and cancellation coverage. Compare with existing civic tenants. Do not enable unverified feeds.
-3. Refresh NPS facts with a current authorized export and confirm access before release. Recheck disabled Sky Zone parks with the existing dry-run sync only after clearance. Inspect the timetable before changing configuration.
-4. Android development check against seeded demo Firestore — select San Francisco, five miles, open Places to visit, confirm three results and source links. Try indoor-only in Fremont. Confirm no destination appears as an event in Every week. No production seed or deployment authorized.
+1. Confirm commercial redistribution permissions and repeat the live check across separate days before public release. Check that source health reflects each run. Monitor monthly transitions, garden free-day titles and seasonal farm availability.
+2. Obtain permitted venue coordinates and a sanctioned recurring timetable for SF Zoo, then verify holiday exceptions. Evaluate the Bay Area Discovery Museum's booking feed and Palo Alto programs. Redirect and booking hosts are consolidated in the registry. Leave restricted publishers disabled.
+3. Recheck Bean Sprouts in March 2027. For the six NPS locations, official links and names were verified, but the coordinates and activity tags need a newer authorized export.
+4. Android development check with seeded demo data — select Santa Rosa and verify weekly Spanish storytimes for both age bands. Switch to Los Altos to check farm registration and parking notes. Select San Francisco for free days. Use dates within the app's two-week window. Confirm permanent places stay out of the weekly schedule.

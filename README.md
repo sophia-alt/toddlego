@@ -42,7 +42,7 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 ### Tech Stack
 - **Frontend**: Flutter (Dart 3.10.4+)
 - **Backend**: Firebase (Firestore, Cloud Functions, Hosting)
-- **Data Pipeline**: Structured adapters for BiblioCommons, LibCal, Communico, CivicPlus, The Events Calendar and Sky Zone (no LLM)
+- **Data Pipeline**: Structured adapters for BiblioCommons, LibCal, Communico, CivicPlus, The Events Calendar, Sky Zone and family calendars (no LLM)
 - **APIs**: Google Maps (geocoding new venues)
 
 ---
@@ -92,6 +92,7 @@ Parents and caregivers looking for activities for children aged 0-4 years in Cal
 │  • Library calendars: BiblioCommons, LibCal, Communico      │
 │  • City and park district calendars: CivicPlus              │
 │  • Museums and parks: The Events Calendar                   │
+│  • Farm, museum and garden calendars: JSON-LD and TEC       │
 │  • Trampoline parks: Sky Zone timetables                    │
 │  • Google Maps API (geocoding new venues)                   │
 └─────────────────────────────────────────────────────────────┘

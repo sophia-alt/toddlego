@@ -12,6 +12,7 @@ Every activity in the app comes from a calendar platform's own structured feed (
 | `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley, Belvedere Tiburon, Solano and Napa libraries |
 | `civicplusEventsSync` | CivicPlus (calendar pages) | 11:00 | 16 city and park district calendars (four of them for city libraries: Richmond, San Bruno, San Anselmo, St. Helena) |
 | `skyzoneEventsSync` | Sky Zone (timetable JSON in park pages) | 11:30 | Little Leapers and Sensory Hours at Sky Zone Fremont, Concord and Vacaville |
+| `familyEventsSync` | Schema.org Event JSON-LD and TEC JSON | 12:00 | Hidden Villa, Children’s Museum of Sonoma County, Gardens of Golden Gate Park (two destinations) |
 | `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
 
 Each run upserts events for young children in the next 60 days, links weekly sessions into `series`, stamps each event it found with `lastVerifiedAt`, marks stored events the source has cancelled (`cancelled: true`, shown as cancelled in the app until they end), and removes events the source no longer lists. Sky Zone's weekly programs have no dates, so its sessions are generated from the timetable for the next 4 weeks; dates a park marks as off, and holiday closures, are marked cancelled. Only CivicPlus geocodes (new venues, once each), so it is the only job that needs the `GOOGLE_MAPS_API_KEY` secret.
@@ -36,6 +37,9 @@ Add an entry to the list in the platform's adapter:
 | CivicPlus | `CIVICPLUS_CITIES` | `functions/sources/civicplus.js` |
 | The Events Calendar | `TEC_SITES` | `functions/sources/tec.js` |
 | Sky Zone | `SKYZONE_PARKS` | `functions/sources/skyzone.js` |
+| Family calendars | `calendars` and site-specific program rules | `functions/sources/familyCalendars.js` |
+
+For family calendars use the [emulator validation procedure](docs/data-expansion/VALIDATION.md). Review the [source registry](docs/data-expansion/SOURCE_REGISTRY.md) before publication.
 
 For BiblioCommons, `node discover-bibliocommons-audiences.js <tenant>` prints the audience IDs to paste in.
 
