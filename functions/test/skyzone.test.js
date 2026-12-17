@@ -140,3 +140,34 @@ test("every configured park has a venue with coordinates and a unique id", () =>
     }
     assert.deepStrictEqual(skyzone.enabledParks().map((p) => p.id), ["fremont", "concord-ca", "vacaville"]);
 });
+
+test("a broken one-off cannot silently become weekly or erase previously stored sessions", () => {
+    const entry = sessions()[0].entry;
+    for (const date of ["202612xx", "20260230"]) {
+        assert.throws(() => skyzone.expandSessions({ events: [{ ...entry, date }] }, { nowSec: NOW }), /invalid program date/);
+    }
+    for (const time of ["13pm", "0am", "2:67pm"]) assert.equal(skyzone.parseClock(time), null);
+});
+
+test("duplicate timetable rows yield one session and exclusions win in either order", () => {
+    const original = sessions()[0].entry;
+    const excluded = { ...original, exclude: ["20261209"] };
+    for (const events of [[original, excluded], [excluded, original]]) {
+        const rows = skyzone.expandSessions({ events }, { nowSec: NOW, days: 1 });
+        assert.equal(rows.length, 1);
+        assert.equal(rows[0].off, "excluded");
+    }
+});
+
+test("retries a transient gateway error once, never a forbidden page", async () => {
+    let calls = 0;
+    await skyzone.fetchPark(PARK, { fetchImpl: async () => ++calls === 1 ?
+        new Response("", { status: 502 }) : new Response(PAGE) });
+    assert.equal(calls, 2);
+    calls = 0;
+    await assert.rejects(skyzone.fetchPark(PARK, { fetchImpl: async () => {
+        calls++;
+        return new Response("", { status: 403 });
+    } }), /403/);
+    assert.equal(calls, 1);
+});

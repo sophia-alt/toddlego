@@ -125,8 +125,9 @@ async function storeActivities({ source, tenant, built, cancelledIds, complete, 
     }
 
     const queue = writeQueue();
-    const seriesLinks = await linkSeries(queue, occurrences.map((o) => seriesOccurrence(o.resolved, {
+    const seriesLinks = await linkSeries(queue, occurrences.map((o) => o.weekly === false ? null : seriesOccurrence(o.resolved, {
         venueName: o.activity.venue,
+        weekly: o.weekly,
         title: o.activity.title,
         startTime: o.activity.startTime,
         endTime: o.activity.endTime,

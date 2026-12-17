@@ -115,7 +115,7 @@ function parseParkPage(html) {
 /** "10:00am" / "12:30 PM" to "10:00" / "12:30" (24-hour), or null. */
 function parseClock(s) {
     const m = String(s || "").trim().match(/^(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\.?$/i);
-    if (!m) return null;
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 12 || Number(m[2]) > 59) return null;
     let h = Number(m[1]) % 12;
     if (m[3].toLowerCase() === "p") h += 12;
     return `${String(h).padStart(2, "0")}:${m[2] || "00"}`;
@@ -182,27 +182,36 @@ const activityId = (parkId, title, date, start) =>
  */
 function expandSessions(data, { nowSec, days = DAYS_AHEAD }) {
     const window = calendarDays(pacificDate(nowSec), days);
-    const sessions = [];
+    const sessions = new Map();
     for (const entry of data.events) {
         const title = decodeEntities(entry.title || "").trim();
         const program = programFor(title);
         if (!program) continue;
         const { start, end } = entryClock(entry);
-        if (!start) continue;
+        // A bad read must not turn a dated event into weekly sessions or
+        // let a "complete" sync remove valid previously stored sessions.
+        if (!start || (end && end <= start)) throw new Error("invalid program time");
 
         const date = isoDate(entry.date);
+        if (entry.date && (!date || calendarDays(date, 1)[0].date !== date)) {
+            throw new Error("invalid program date");
+        }
         const weekday = WEEKDAYS.indexOf(String(entry.day || "").trim().toLowerCase());
         let dates;
         if (date) dates = window.some((d) => d.date === date) ? [date] : [];
         else if (weekday >= 0) dates = window.filter((d) => d.weekday === weekday).map((d) => d.date);
-        else continue;
+        else throw new Error("missing program weekday");
 
         for (const d of dates) {
             const off = offReason(entry, d, start, end || start, data.futureSpecialHours);
-            sessions.push({ entry, program, title, date: d, start, end, off });
+            const key = activityId("", title, d, start);
+            // Duplicate rows can disagree on exclusions. Never list a cancelled slot.
+            if (!sessions.has(key) || off) {
+                sessions.set(key, { entry, program, title, date: d, start, end, off });
+            }
         }
     }
-    return sessions;
+    return [...sessions.values()];
 }
 
 /**
@@ -239,7 +248,7 @@ function buildActivity(park, session, { nowSec }) {
         locationDetails: null,
         isVirtual: false,
         isIndoor: true,
-        sourceUrl: link || parkUrl(park),
+        sourceUrl: /^https:\/\/(www\.)?skyzone\.com\//i.test(link) ? link : parkUrl(park),
         source: "skyzone",
         sourceEventId: id,
         tenant: park.id,
@@ -250,15 +259,21 @@ function buildActivity(park, session, { nowSec }) {
         // Remove from the app shortly after the session ends (Firestore TTL on expireAt)
         expireAt: new Date((endTime + 10 * 60) * 1000),
     };
-    return { activityId: id, activity, venue: park.venue };
+    return { activityId: id, activity, venue: park.venue, weekly: !entry.date };
 }
 
 /** Downloads and parses one park page. */
 async function fetchPark(park, { fetchImpl = fetch } = {}) {
-    const res = await fetchImpl(parkUrl(park), {
+    const read = () => fetchImpl(parkUrl(park), {
         headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
         signal: AbortSignal.timeout(30000),
     });
+    let res = await read();
+    // One bounded retry for transient upstream failures. Never retry access denials.
+    if ([502, 503, 504].includes(res.status) && !res.headers?.has("retry-after")) {
+        await new Promise(resolve => setTimeout(resolve, park.crawlDelaySec * 1000));
+        res = await read();
+    }
     if (!res.ok) throw new Error(`${park.id} park page: HTTP ${res.status}`);
     return parseParkPage(await res.text());
 }
