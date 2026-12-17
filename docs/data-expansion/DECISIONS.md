@@ -1,0 +1,7 @@
+# Engineering decisions
+
+- Use the existing Firestore venues and alias lookup. Add only a nested static outing object. Refresh its fields in a batch and remove obsolete directory markers without deleting shared venues. Resolve with validated, known coordinates to avoid paid geocoding. Existing venue coordinates take precedence.
+- Treat NPS coordinates as representative points, not entrances. Retain walking, wildlife, exhibit and hands-on tags. Exclude regional centroids, remote parks, ferry trips and restricted tours. Keep snapshot year visible. Verify ages, accessibility and reservations with each operator.
+- Show the small directory on demand, sorted by distance or name. Apply indoor and exact distance filters locally. Venue age eligibility is unknown even when a program has an age range. Keep these results out of timed recommendations, favorites, calendar and weekly series. Revisit geohash pagination if the directory grows.
+- For Sky Zone, dated entries stay one-offs. Weekly entries retain their cadence across closures. Other adapters still infer series from dated sessions. Prefer cancellation on duplicate slots. Abort on malformed program dates or missing starts before reconciling Firestore. Retry a transient gateway failure once after the crawl delay unless Retry-After is present. Leave explicit backoff or denial to a later run.
+- Existing functions are scheduled with source health reporting. This manual snapshot has no scheduler. No production data or source health reads were used.

@@ -19,6 +19,7 @@ import '../widgets/city_picker.dart';
 import '../widgets/components.dart';
 import 'activity_detail_screen.dart';
 import 'feedback_screen.dart';
+import 'places_screen.dart';
 import 'saved_screen.dart';
 import 'settings_screen.dart';
 
@@ -407,6 +408,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     children: [
                       _header(),
                       const SizedBox(height: 20),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.explore_outlined),
+                          label: const Text('Places to visit'),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PlacesScreen(
+                                origin: _origin,
+                                filters: _settings.filters,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       _filterBar(),
                       if (_filtersExpanded) ...[
                         const SizedBox(height: 20),

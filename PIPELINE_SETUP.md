@@ -9,7 +9,7 @@ Every activity in the app comes from a calendar platform's own structured feed (
 | `bibliocommonsRssSync` | BiblioCommons (RSS) | 09:00 | 8 library systems: Alameda County, San Jose, Oakland, Contra Costa, Santa Clara County, Palo Alto, Marin, San Mateo County |
 | `tecEventsSync` | The Events Calendar (JSON) | 09:30 | Children's Fairyland, Oakland Museum of California, CuriOdyssey, Environmental Volunteers EcoCenter |
 | `libcalEventsSync` | Springshare LibCal (JSON) | 10:00 | 6 libraries: Mountain View, Burlingame, Mill Valley, San Leandro, San Mateo, Larkspur |
-| `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley and Belvedere Tiburon libraries |
+| `communicoEventsSync` | Communico (JSON) | 10:30 | Berkeley, Belvedere Tiburon, Solano and Napa libraries |
 | `civicplusEventsSync` | CivicPlus (calendar pages) | 11:00 | 16 city and park district calendars (four of them for city libraries: Richmond, San Bruno, San Anselmo, St. Helena) |
 | `skyzoneEventsSync` | Sky Zone (timetable JSON in park pages) | 11:30 | Little Leapers and Sensory Hours at Sky Zone Fremont, Concord and Vacaville |
 | `sourceHealthCheck` | — | 13:00 | Emails the team when a source breaks (section 5) |
@@ -83,3 +83,11 @@ The check is itself a scheduled job: if it is paused or fails, no email is sent.
 ## 6. History
 
 Until December 2026 four more jobs read web pages and search results with Gemini (`dailyLibraryScraper`, `cityCalendarScraper`, `serperDevFetchAndFilterEvents`, `rssFeedParser`). They were removed because they supplied 69 of about 2,300 upcoming activities, and the two sites behind 56 of those disallow crawlers. Their Firestore collections (`url_registry`, `city_calendars`, `rss_feeds`, `config_cities`) are no longer read and can be deleted. See `docs/architecture-review-2026-10.md` for the reasoning behind the move to platform adapters.
+
+## Permanent destinations
+
+The development-only [places import](docs/data-expansion/VALIDATION.md) adds an optional
+`outing` field to reviewed venues. **Places to visit** queries this directory on demand.
+No destination gets a scheduled time, recurrence or event verification timestamp.
+Run the import in the emulator before testing the directory. There is no scheduled
+refresh or production seed in this change.
