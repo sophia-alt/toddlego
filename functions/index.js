@@ -18,6 +18,7 @@ const { libcalEventsSync } = require("./jobs/libcalEventsSync");
 const { communicoEventsSync } = require("./jobs/communicoEventsSync");
 const { civicplusEventsSync } = require("./jobs/civicplusEventsSync");
 const { skyzoneEventsSync } = require("./jobs/skyzoneEventsSync");
+const { familyEventsSync } = require("./jobs/familyEventsSync");
 const { feedbackEmailer } = require("./jobs/feedbackEmailer");
 const { sourceHealthCheck } = require("./jobs/sourceHealthCheck");
 // Note: eventbriteEventsFetcher removed - Eventbrite deprecated public search API in 2019
@@ -36,5 +37,6 @@ exports.libcalEventsSync = libcalEventsSync;
 exports.communicoEventsSync = communicoEventsSync;
 exports.civicplusEventsSync = civicplusEventsSync;
 exports.skyzoneEventsSync = skyzoneEventsSync;
+exports.familyEventsSync = familyEventsSync;
 exports.feedbackEmailer = feedbackEmailer;
 exports.sourceHealthCheck = sourceHealthCheck;

@@ -104,7 +104,7 @@ function partition(results, nowSec) {
  * @param {boolean} p.complete - Whether the source was read in full; unlisted upcoming
  *   activities are only removed after a complete read.
  * @param {number} p.nowSec
- * @param {(url: string) => boolean} p.isSuperseded - Whether a Gemini-scraped activity's
+ * @param {(url: string) => boolean} [p.isSuperseded] - Whether a Gemini-scraped activity's
  *   source URL is covered by this tenant.
  * @param {string} [p.apiKey] - Google Maps key, for sources whose venues have no coordinates.
  * @param {Object} [p.budget] - Run budget from createRunBudget(), capping paid geocodes.
@@ -125,8 +125,9 @@ async function storeActivities({ source, tenant, built, cancelledIds, complete, 
     }
 
     const queue = writeQueue();
-    const seriesLinks = await linkSeries(queue, occurrences.map((o) => seriesOccurrence(o.resolved, {
+    const seriesLinks = await linkSeries(queue, occurrences.map((o) => o.weekly === false ? null : seriesOccurrence(o.resolved, {
         venueName: o.activity.venue,
+        weekly: o.weekly,
         title: o.activity.title,
         startTime: o.activity.startTime,
         endTime: o.activity.endTime,
@@ -165,7 +166,7 @@ async function storeActivities({ source, tenant, built, cancelledIds, complete, 
 
     // Gemini-scraped activities that this source now covers
     let superseded = 0;
-    for (const scraped of SUPERSEDED_SOURCES) {
+    for (const scraped of isSuperseded ? SUPERSEDED_SOURCES : []) {
         const snap = await db.collection("activities").where("source", "==", scraped).get();
         for (const doc of snap.docs) {
             if (isSuperseded(doc.data().sourceUrl || "")) {

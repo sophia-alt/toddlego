@@ -85,7 +85,8 @@ function groupIntoSeries(occurrences) {
     });
     return [...groups.values()].map((g) => {
         const dateKeys = [...g.dateKeys].sort();
-        const interval = weeklyInterval(dateKeys);
+        // Explicit weekly timetables remain weekly across multiple holiday closures.
+        const interval = g.members.some(i => occurrences[i].weekly) ? 1 : weeklyInterval(dateKeys);
         return { ...g, dateKeys, interval, rrule: interval ? buildRrule(g.byDay, interval) : null };
     });
 }
@@ -163,8 +164,9 @@ async function linkSeries(batch, occurrences) {
  * One session for linkSeries(), with the venue's ID and coordinates.
  * @param {{venueId: string, lat: number, lng: number, geohash: string}} venue - From resolveVenue().
  */
-const seriesOccurrence = (venue, { venueName, title, startTime, endTime, durationEstimated, sourceUrl, ageRange }) => ({
+const seriesOccurrence = (venue, { venueName, title, startTime, endTime, durationEstimated, sourceUrl, ageRange, weekly }) => ({
     venueId: venue.venueId,
+    weekly,
     venueName,
     title,
     startTime,

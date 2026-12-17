@@ -101,3 +101,10 @@ test("series docs carry the venue's coordinates for distance filtering", async (
     assert.deepStrictEqual([writes[0].latitude, writes[0].longitude, writes[0].geohash], [37.7, -121.9, "9q9pxyz"]);
     assert.strictEqual(writes[0].venueId, DUBLIN);
 });
+
+test("explicit weekly programs survive two closed weeks without changing inferred series", () => {
+    const dates = ["2026-12-12T10:00:00", "2027-01-02T10:00:00"];
+    const occurrences = dates.map(d => babyBounce(d));
+    assert.equal(groupIntoSeries(occurrences)[0].rrule, null);
+    assert.equal(groupIntoSeries(occurrences.map(o => ({ ...o, weekly: true })))[0].rrule, "FREQ=WEEKLY;BYDAY=SA");
+});

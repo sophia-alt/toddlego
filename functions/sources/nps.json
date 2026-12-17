@@ -1,0 +1,81 @@
+{
+  "year": 2021,
+  "places": [
+    {
+      "id": "fopo",
+      "name": "Fort Point National Historic Site",
+      "lat": 37.80837439,
+      "lng": -122.473747,
+      "city": "San Francisco",
+      "tags": [
+        "Museum Exhibits"
+      ],
+      "sourceUrl": "https://www.nps.gov/fopo/index.htm"
+    },
+    {
+      "id": "jomu",
+      "name": "John Muir National Historic Site",
+      "lat": 37.9828422,
+      "lng": -122.1326097,
+      "city": "Martinez",
+      "tags": [
+        "Museum Exhibits",
+        "Self-Guided Tours - Walking",
+        "Wildlife Watching"
+      ],
+      "sourceUrl": "https://www.nps.gov/jomu/index.htm"
+    },
+    {
+      "id": "muwo",
+      "name": "Muir Woods National Monument",
+      "lat": 37.89658027,
+      "lng": -122.5808047,
+      "city": "Mill Valley",
+      "tags": [
+        "Birdwatching",
+        "Wildlife Watching"
+      ],
+      "sourceUrl": "https://www.nps.gov/muwo/index.htm"
+    },
+    {
+      "id": "prsf",
+      "name": "Presidio of San Francisco",
+      "lat": 37.797,
+      "lng": -122.4671,
+      "city": "San Francisco",
+      "tags": [
+        "Birdwatching",
+        "Museum Exhibits",
+        "Self-Guided Tours - Walking",
+        "Wildlife Watching"
+      ],
+      "sourceUrl": "https://www.nps.gov/prsf/index.htm"
+    },
+    {
+      "id": "rori",
+      "name": "Rosie the Riveter WWII Home Front National Historical Park",
+      "lat": 37.90999027,
+      "lng": -122.360156,
+      "city": "Richmond",
+      "tags": [
+        "Museum Exhibits",
+        "Self-Guided Tours - Walking"
+      ],
+      "sourceUrl": "https://www.nps.gov/rori/index.htm"
+    },
+    {
+      "id": "safr",
+      "name": "San Francisco Maritime National Historical Park",
+      "lat": 37.81005871,
+      "lng": -122.4244415,
+      "city": "San Francisco",
+      "tags": [
+        "Arts and Crafts",
+        "Hands-On",
+        "Museum Exhibits",
+        "Self-Guided Tours - Walking"
+      ],
+      "sourceUrl": "https://www.nps.gov/safr/index.htm"
+    }
+  ]
+}
